@@ -27,7 +27,7 @@
 
       <section class="tt-card">
         <div class="tt-card-h">
-          <div><h2>Week heatmap</h2><p>Sessions in each day and slot. A red outline marks slots with clashes; click one to see them.</p></div>
+          <div><h2>Week heatmap</h2><p>How many classes run at the same time in each day and slot, across the campus. Click a slot to list its classes and any clashes; a red outline marks slots with clashes.</p></div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full min-w-[36rem] border-separate border-spacing-1 text-[12.5px]">
@@ -53,6 +53,36 @@
           <span><i style="background: color-mix(in srgb, var(--tt-accent) 55%, var(--tt-surface))" /> busiest slot</span>
           <span><i class="!border-2 !border-[var(--tt-bad)]" /> has clashes</span>
           <button v-if="picked" type="button" class="tt-btn sm ml-auto" @click="picked = null">Show all issues</button>
+        </div>
+      </section>
+
+      <section v-if="picked" class="tt-card">
+        <div class="tt-card-h">
+          <div>
+            <h2>{{ cellClasses.length }} {{ cellClasses.length === 1 ? 'class' : 'classes' }} on {{ cellLabel }}</h2>
+            <p>Every session running in this slot, across all programmes and rooms. Two-slot sessions are listed in both slots.</p>
+          </div>
+          <div class="tt-actions items-center">
+            <TextInput v-model="cellQ" type="search" placeholder="Course, faculty, room, cohort" class="w-60" />
+            <button type="button" class="tt-btn sm" @click="picked = null">Close</button>
+          </div>
+        </div>
+        <div v-if="ents.loading && !ents.data" class="h-32 animate-pulse rounded-[8px] bg-surface-gray-2" />
+        <div v-else class="tt-tbl-wrap max-h-[26rem] overflow-y-auto">
+          <table class="tt-tbl">
+            <thead class="sticky top-0"><tr><th>Course</th><th>Title</th><th>Room</th><th>Faculty</th><th>Cohorts</th><th>Sub-term</th></tr></thead>
+            <tbody>
+              <tr v-for="e in shownCellClasses" :key="e.name">
+                <td class="whitespace-nowrap font-medium">{{ sessionLabel(e) }}</td>
+                <td>{{ e.course_name }}</td>
+                <td class="whitespace-nowrap">{{ e.room_name || e.room_id || '—' }}</td>
+                <td>{{ e.faculty_ids.map((f) => ents.data.faculty[f] || f).join(', ') || '—' }}</td>
+                <td class="text-[var(--tt-muted)]">{{ e.cohorts.join(', ') }}</td>
+                <td class="whitespace-nowrap text-[var(--tt-muted)]">{{ e.term_id }}</td>
+              </tr>
+              <tr v-if="!shownCellClasses.length"><td colspan="6" class="py-6 text-center text-[var(--tt-muted)]">No classes match.</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -100,11 +130,12 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ErrorMessage, Select, createResource } from 'frappe-ui'
+import { ErrorMessage, Select, TextInput, createResource } from 'frappe-ui'
 import PageHead from '@/components/PageHead.vue'
 import { usePlan } from '@/composables/usePlan'
 import { useVersionChoice } from '@/composables/useVersionChoice'
 import { errorMessage } from '@/utils/api'
+import { sessionLabel } from '@/utils/grid'
 import { ruleLabel } from '@/utils/timetable'
 
 const plan = usePlan()
@@ -113,9 +144,34 @@ const res = createResource({ url: 'timetable_app.api.timetable_checks.get_checks
 watch(version, (v) => v && res.submit({ version: v }).catch(() => {}), { immediate: true })
 const d = computed(() => (res.data?.version?.name === version.value ? res.data : null))
 
+// classes in the clicked heatmap cell (loaded once per version, on first click)
+const ents = createResource({ url: 'timetable_app.api.review.get_entries', onError: () => {} })
+const cellQ = ref('')
+const cellLabel = computed(() => {
+  if (!picked.value || !d.value) return ''
+  const [di, si] = picked.value.split('-').map(Number)
+  return `${d.value.week.days[di]} · ${d.value.slots[si]?.label || `Slot ${si}`}`
+})
+const cellClasses = computed(() => {
+  if (!picked.value || !ents.data) return []
+  const [di, si] = picked.value.split('-').map(Number)
+  return ents.data.entries
+    .filter((e) => e.day_index === di && e.slot_index <= si && si < e.slot_index + (e.duration || 1))
+    .sort((a, b) => sessionLabel(a).localeCompare(sessionLabel(b)))
+})
+const shownCellClasses = computed(() => {
+  const q = cellQ.value.trim().toLowerCase()
+  if (!q) return cellClasses.value
+  return cellClasses.value.filter((e) => [e.course_code, e.course_name, e.room_id, e.room_name, ...e.faculty_ids, ...e.cohorts, ...e.faculty_ids.map((f) => ents.data.faculty[f])].some((x) => String(x || '').toLowerCase().includes(q)))
+})
+
 const tab = ref('hard')
 const rule = ref(null)
 const picked = ref(null)
+watch(picked, (p) => {
+  if (p && version.value && ents.params?.version !== version.value) ents.submit({ version: version.value }).catch(() => {})
+})
+watch(version, () => (picked.value = null))
 const limit = ref(100)
 function setTab(t) {
   tab.value = t

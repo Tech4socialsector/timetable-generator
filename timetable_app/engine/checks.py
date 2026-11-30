@@ -29,12 +29,20 @@ class Context:
 	faculty_slots: dict[str, set[int]] = field(default_factory=dict)  # faculty id -> abs slots
 	sections: dict[str, dict] = field(default_factory=dict)  # section_key -> {capacity, lab_type}
 	week: Week = DEFAULT_WEEK
+	cross_term_overlap: bool = True  # the plan's "Prevent double booking across overlapping terms" switch
 
 	def terms_overlap(self, a: str, b: str) -> bool:
 		ta, tb = self.terms.get((a or "FULL").upper()), self.terms.get((b or "FULL").upper())
 		if ta is None or tb is None:
 			return True
 		return ta[0] <= tb[1] and tb[0] <= ta[1]
+
+	def resources_clash(self, a: str, b: str) -> bool:
+		"""May sessions of these terms not share a room or faculty member at the same time? Like the solver: within one
+		term always; across terms only when the switch is on and their dates overlap."""
+		if (a or "FULL").upper() == (b or "FULL").upper():
+			return True
+		return self.cross_term_overlap and self.terms_overlap(a, b)
 
 	def choice(self, category: str) -> str:
 		return self.choice_types.get((category or "").lower(), "NONE")
@@ -113,12 +121,13 @@ def check_entries(entries: list[dict], ctx: Context) -> list[dict]:
 		for a, b in itertools.combinations(items, 2):
 			if not ctx.terms_overlap(a.get("term_id"), b.get("term_id")):
 				continue
+			shared = ctx.resources_clash(a.get("term_id"), b.get("term_id"))
 			pair = tuple(sorted((a["name"], b["name"])))
-			if a.get("room_id") and a.get("room_id") == b.get("room_id") and ("room",) + pair not in seen:
+			if shared and a.get("room_id") and a.get("room_id") == b.get("room_id") and ("room",) + pair not in seen:
 				seen.add(("room",) + pair)
 				name = ctx.rooms.get(a["room_id"], {}).get("name", a["room_id"])
 				add("room_double_booked", f"{name} has {a['session_key']} and {b['session_key']} on {where(slot)}.", *pair, slot=slot)
-			if ctx.choice(a.get("category")) != "VIRTUAL_OPEN" and ctx.choice(b.get("category")) != "VIRTUAL_OPEN":
+			if shared and ctx.choice(a.get("category")) != "VIRTUAL_OPEN" and ctx.choice(b.get("category")) != "VIRTUAL_OPEN":
 				common_f = set(a.get("faculty_ids") or []) & set(b.get("faculty_ids") or [])
 				if common_f and ("fac",) + pair not in seen:
 					seen.add(("fac",) + pair)

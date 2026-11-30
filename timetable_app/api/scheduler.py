@@ -40,6 +40,12 @@ WEIGHT_MAP = {
 }
 
 
+@frappe.whitelist(methods=["GET"])
+def get_penalty_info() -> dict:
+	"""The original solver's penalty for each preference miss, which the weights scale (Rules & preferences)."""
+	return {k: [{"base": runner._BASE[b], "what": what} for b, what in parts] for k, parts in runner.PENALTY_PARTS.items()}
+
+
 def _cancel_key(version: str) -> str:
 	return f"tt_cancel::{version}"
 

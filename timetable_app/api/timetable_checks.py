@@ -207,7 +207,7 @@ def try_absence(version: str, kind: str, key: str, day_index: int | None = None,
 					item["options"].append(f"{week.days[d]} slot {s}")
 		else:
 			span = set(occupied(e, spd))
-			busy = {o["room_id"] for o in entries if o["name"] != e["name"] and o["room_id"] and span & set(occupied(o, spd)) and ctx.terms_overlap(e["term_id"], o["term_id"])}
+			busy = {o["room_id"] for o in entries if o["name"] != e["name"] and o["room_id"] and span & set(occupied(o, spd)) and ctx.resources_clash(e["term_id"], o["term_id"])}
 			item["options"] = sorted(
 				rid for rid, r in ctx.rooms.items() if rid != key and rid not in busy and span <= r["slots"] and _room_suits(e, r, ctx)
 			)

@@ -100,6 +100,25 @@ class TestCustomWeek(unittest.TestCase):
 			ents.append({**e, "name": str(i), "course_code": sec.course_id, "category": sec.category_id, "faculty_ids": sec.faculty_ids, "cohorts": sec.eligible_cohorts})
 		self.assertEqual(check_entries(ents, ctx), [])
 
+	def test_room_and_faculty_sharing_follows_the_overlap_switch(self):
+		terms = {"MA_T1": (date(2027, 1, 18), date(2027, 3, 13)), "UG_T1": (date(2027, 1, 18), date(2027, 5, 8))}
+		base = {"session_type": "THEORY", "duration": 1, "day_index": 0, "slot_index": 1, "room_id": "R1", "faculty_ids": ["a@x.edu"], "category": "core"}
+		ents = [
+			{**base, "name": "1", "session_key": "MA101__Section_1_THEORY_0", "section_key": "MA101__Section_1", "course_code": "MA101", "term_id": "MA_T1", "cohorts": ["MA26"]},
+			{**base, "name": "2", "session_key": "UG101__Section_1_THEORY_0", "section_key": "UG101__Section_1", "course_code": "UG101", "term_id": "UG_T1", "cohorts": ["UG26"]},
+		]  # fmt: skip
+
+		def rules(on, ents=ents):
+			ctx = Context(week=EIGHT, terms=terms, cross_term_overlap=on, choice_types={"core": "NONE"},
+						  rooms={"R1": {"name": "Room 1", "type": "CLASSROOM", "capacity": 40, "lab_type": "", "slots": set(range(40))}},
+						  faculty_slots={"a@x.edu": set(range(40))})  # fmt: skip
+			return sorted(i["rule"] for i in check_entries(ents, ctx))
+
+		self.assertEqual(rules(True), ["faculty_double_booked", "room_double_booked"])  # overlapping dates, switch on
+		self.assertEqual(rules(False), [])  # switch off: different terms may share, as in the solver
+		same_term = [ents[0], {**ents[1], "term_id": "MA_T1"}]
+		self.assertEqual(rules(False, same_term), ["faculty_double_booked", "room_double_booked"])  # same term: always
+
 	def test_out_of_range_values_are_errors(self):
 		r = week_rows(EIGHT)
 		r["Faculty"][0]["Mon"] = "1,9"  # slot 9 does not exist in an 8-slot day

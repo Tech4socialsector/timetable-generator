@@ -100,7 +100,7 @@ def move_options(entry: str) -> dict:
 	needs_room = bool(me["room_id"]) or ctx.choice(me["category"]) not in ("VIRTUAL_STAFFED", "VIRTUAL_OPEN")
 	busy: dict[int, set[str]] = {}
 	for o in entries:
-		if o["name"] != entry and o["room_id"] and ctx.terms_overlap(me["term_id"], o["term_id"]):
+		if o["name"] != entry and o["room_id"] and ctx.resources_clash(me["term_id"], o["term_id"]):
 			for sl in occupied(o, ctx.week.slots_per_day):
 				busy.setdefault(sl, set()).add(o["room_id"])
 	suitable = [rid for rid, r in ctx.rooms.items() if _room_suits(me, r, ctx)] if needs_room else []

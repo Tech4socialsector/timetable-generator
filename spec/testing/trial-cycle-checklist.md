@@ -163,7 +163,9 @@ Notes:
    - [ ] **Sessions not placed** is empty for a generated version.
 4. **What-if**: try moving two sessions, **Check**.
    - [ ] Before / after counts and new / resolved clashes show; nothing is saved until **Apply**.
-5. **What-if → Absence or closure**: a faculty member away for one day; then a room closed for the whole week.
+5. **Free slots**: choose a cohort, then a faculty member, then a room from the lists.
+   - [ ] Each shows its week with Free / Busy per slot and the number of free slots.
+6. **What-if → Absence or closure**: a faculty member away for one day; then a room closed for the whole week.
    - [ ] The classes hit are listed, with clash-free slots (faculty) or free suitable rooms (room); nothing is saved.
 
 Notes:

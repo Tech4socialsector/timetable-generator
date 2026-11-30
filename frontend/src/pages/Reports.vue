@@ -20,29 +20,7 @@
       </button>
     </div>
 
-    <section v-if="version" class="space-y-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
-      <h2 class="font-medium text-ink-gray-8">Find free slots</h2>
-      <div class="flex flex-wrap items-end gap-2">
-        <TabButtons v-model="freeKind" :options="[{ label: 'Cohort', value: 'cohort' }, { label: 'Faculty', value: 'faculty' }, { label: 'Room', value: 'room' }]" />
-        <TextInput v-model="freeKey" :placeholder="freeKind === 'cohort' ? 'e.g. BSCBIO25' : freeKind === 'faculty' ? 'email' : 'room ID'" class="w-64" />
-        <Button label="Show free slots" :loading="free.loading" :disabled="!freeKey" @click="free.submit({ version, kind: freeKind, key: freeKey }).catch(() => {})" />
-      </div>
-      <ErrorMessage :message="free.error" />
-      <div v-if="free.data" class="overflow-x-auto">
-        <table class="border-separate border-spacing-1 text-xs">
-          <thead><tr><th></th><th v-for="d in week.days" :key="d" class="font-medium text-ink-gray-6">{{ d }}</th></tr></thead>
-          <tbody>
-            <tr v-for="s in week.slots_per_day" :key="s">
-              <th class="pr-2 text-left font-normal text-ink-gray-5">{{ slots[s - 1]?.label || `Slot ${s - 1}` }}</th>
-              <td v-for="(d, di) in week.days" :key="d" class="h-7 w-20 rounded text-center" :class="free.data.includes(di * week.slots_per_day + s - 1) ? 'bg-[var(--tt-accent-soft)] text-[var(--tt-accent-strong)]' : 'bg-surface-gray-2 text-ink-gray-4'">
-                {{ free.data.includes(di * week.slots_per_day + s - 1) ? 'free' : 'busy' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="mt-1 text-xs text-ink-gray-5">{{ free.data.length }} free slots (faculty and room availability included).</p>
-      </div>
-    </section>
+    <p v-if="version" class="text-[13.5px] text-[var(--tt-muted)]">To look up the free slots of one cohort, faculty member or room, use <router-link class="text-[var(--tt-accent)] underline" :to="{ name: 'FreeSlots', params: { plan: plan.name } }">Free slots</router-link>.</p>
 
     <section class="space-y-2 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
       <h2 class="font-medium text-ink-gray-8">Input data</h2>
@@ -55,12 +33,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Button, ErrorMessage, Select, TabButtons, TextInput, createResource } from 'frappe-ui'
+import { Button, Select, createResource } from 'frappe-ui'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
 import { usePlan } from '@/composables/usePlan'
 import { download } from '@/utils/api'
-import { useWeek } from '@/composables/useWeek'
 
 const plan = usePlan()
 const route = useRoute()
@@ -84,10 +61,4 @@ const version = ref(route.query.version || null)
 watch([versionOptions, approved], () => {
   if (!version.value) version.value = approved.value || versionOptions.value[0]?.value || null
 }, { immediate: true })
-const slots = computed(() => plan.overview.data?.slots || [])
-const week = useWeek()
-const freeKind = ref('cohort')
-const freeKey = ref('')
-const free = createResource({ url: 'timetable_app.api.review.get_free_slots', onError: () => {} })
-watch([freeKind, version], () => free.reset())
 </script>

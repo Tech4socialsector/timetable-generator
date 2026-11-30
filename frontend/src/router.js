@@ -34,6 +34,7 @@ const routes = [
       { path: 'my-timetable', name: 'MyTimetable', component: () => import('./pages/MyTimetable.vue') },
       { path: 'calendar', name: 'Calendar', component: () => import('./pages/Calendar.vue') },
       { path: 'checks', name: 'Checks', component: () => import('./pages/Checks.vue') },
+      { path: 'free-slots', name: 'FreeSlots', component: () => import('./pages/FreeSlots.vue') },
       { path: 'what-if', name: 'WhatIf', component: () => import('./pages/WhatIf.vue') },
       { path: 'change-requests', name: 'ChangeRequests', component: () => import('./pages/ChangeRequests.vue') },
       { path: 'activity', name: 'Activity', component: () => import('./pages/Activity.vue') },
@@ -54,6 +55,33 @@ router.beforeEach(async () => {
   if (!session.has_access) {
     window.location.href = '/app'
     return false
+  }
+})
+
+// After a new build (bench build), an open tab still points at the old page files, which no longer exist, so clicking a
+// menu item fails silently until a refresh. When a page's code can't be loaded, reload straight onto the page clicked.
+// The session flag stops a reload loop if the file is really missing.
+function reloadOnStaleBuild(error, to) {
+  const stale = /dynamically imported module|Importing a module script failed|Failed to fetch|error loading dynamically|ChunkLoadError/i.test(String(error?.message || error))
+  if (!stale) return false
+  const key = `tt-reloaded:${to?.fullPath || ''}`
+  try {
+    if (sessionStorage.getItem(key)) return false
+    sessionStorage.setItem(key, '1')
+  } catch {
+    // private mode: reload once anyway
+  }
+  window.location.assign(router.options.history.base + (to?.fullPath || ''))
+  return true
+}
+router.onError((error, to) => {
+  if (!reloadOnStaleBuild(error, to)) console.error(error)
+})
+router.afterEach((to) => {
+  try {
+    sessionStorage.removeItem(`tt-reloaded:${to.fullPath}`)
+  } catch {
+    // ignore
   }
 })
 

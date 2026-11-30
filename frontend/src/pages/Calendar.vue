@@ -112,7 +112,8 @@ const { version, options } = useVersionChoice()
 const cal = createResource({ url: 'timetable_app.api.calendar.get_calendar', method: 'GET', onError: () => {} })
 const holidays = createListResource({ doctype: 'TT Holiday', fields: ['name', 'holiday_date', 'description'], filters: { plan: plan.name }, orderBy: 'holiday_date asc', pageLength: 500, auto: true, onError: () => {} })
 const rooms = createListResource({ doctype: 'TT Room', fields: ['room_id', 'room_name'], filters: { plan: plan.name }, orderBy: 'room_id asc', pageLength: 2000, auto: true, onError: () => {} })
-const load = () => cal.submit({ plan: plan.name, version: version.value || undefined }).catch(() => {})
+// GET sends a missing value as the text 'undefined', so the version goes only when one is chosen
+const load = () => cal.submit(version.value ? { plan: plan.name, version: version.value } : { plan: plan.name }).catch(() => {})
 watch(version, load, { immediate: true })
 const c = computed(() => cal.data)
 function reload() {

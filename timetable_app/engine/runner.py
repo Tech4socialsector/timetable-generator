@@ -53,6 +53,18 @@ _BASE = {
 }
 
 
+# which original penalties each weight scales, with what one miss means (shown on Rules & preferences)
+PENALTY_PARTS = {
+	"meeting": [("meeting", "class in a programme meeting slot"), ("meeting_global", "class in a campus-wide meeting slot")],
+	"faculty_rest": [("faculty_rest", "back-to-back classes for a faculty member")],
+	"faculty_free_day": [("faculty_free_day", "faculty member with no free day")],
+	"session_gap": [("session_gap", "sessions of a section on consecutive days")],
+	"balance": [("balance_empty_day", "cohort day without classes"), ("balance_overcrowding", "class above the ideal number in a cohort's day")],
+	"building": [("building", "session outside the preferred building")],
+	"layout": [("layout", "room without the requested layout")],
+}
+
+
 def _scaled(base: int, weight: float) -> int:
 	return max(0, round(base * float(weight) / 100.0))
 

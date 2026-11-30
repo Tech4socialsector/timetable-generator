@@ -125,7 +125,7 @@ def lunch_slots(plan: str) -> list[int]:
 def build_context(plan: str) -> Context:
 	week = plan_week(plan)
 	spd = week.slots_per_day
-	ctx = Context(week=week)
+	ctx = Context(week=week, cross_term_overlap=bool(frappe.db.get_value("TT Plan", plan, "cross_term_overlap")))
 	for t in _all("TT Term", plan, ["term_id", "start_date", "end_date"]):
 		ctx.terms[t.term_id.upper()] = (parse_date(t.start_date), parse_date(t.end_date))
 	for c in _all("TT Category", plan, ["category_id", "choice_type"]):

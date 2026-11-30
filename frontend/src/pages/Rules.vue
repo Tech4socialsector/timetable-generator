@@ -22,12 +22,27 @@
         </div>
         <TabButtons class="ml-auto" :model-value="preset" :options="Object.entries(PRESETS).map(([value, p]) => ({ label: p.label, value }))" @update:model-value="applyPreset" />
       </div>
+      <div class="tt-notice !block !text-[13.5px]">
+        <div class="mb-1.5 flex items-center gap-2 font-semibold"><span class="ic lucide-calculator size-4" aria-hidden="true" /> How weights work</div>
+        <p class="mb-1.5"><code class="rounded bg-[var(--tt-surface)] px-1.5 py-0.5 text-[13px]">penalty used = original penalty × weight ÷ 100</code></p>
+        <ul class="list-disc space-y-0.5 pl-5">
+          <li>The <b>original penalty</b> is what APU's original solver charges for each miss (shown under each preference).</li>
+          <li><b>100</b> keeps it as it was; <b>200</b> makes a miss twice as costly; <b>50</b> half; <b>0</b> or switching it off ignores it.</li>
+          <li>The solver looks for the timetable with the lowest <b>total penalty</b> over all misses; that total is the version's “Penalty” (lower is better).</li>
+          <li>Only the sizes relative to each other matter. Hard constraints above are never traded against preferences.</li>
+          <li v-if="example">Example: faculty rest at {{ example.weight }} → {{ fmt(example.base) }} × {{ example.weight }} ÷ 100 = <b>{{ fmt(example.used) }}</b> per back-to-back class.</li>
+        </ul>
+      </div>
       <div class="divide-y divide-outline-gray-1 rounded-xl border border-outline-gray-2 bg-surface-base">
         <div v-for="r in RULES" :key="r.field" class="grid items-center gap-3 p-4 sm:grid-cols-[2.75rem_1fr_16rem_3.5rem]" :class="{ 'bg-[var(--tt-surface-2)]': off.has(r.key) }">
           <Switch :model-value="!off.has(r.key)" :disabled="!canEdit" :aria-label="`Apply ${r.label}`" @update:model-value="(on) => toggle(r.key, on)" />
           <div :class="{ 'opacity-60': off.has(r.key) }">
             <div class="text-sm font-medium text-ink-gray-8">{{ r.label }}</div>
             <div class="text-xs text-ink-gray-5">{{ r.help }}</div>
+            <div v-for="(part, i) in penalties[r.key] || []" :key="i" class="mt-1 text-[12px] tabular-nums text-[var(--tt-muted)]">
+              <template v-if="off.has(r.key) || !form[r.field]">Ignored ({{ part.what }})</template>
+              <template v-else>{{ fmt(part.base) }} × {{ form[r.field] }} ÷ 100 = <b class="text-[var(--tt-fg)]">{{ fmt(used(part.base, form[r.field])) }}</b> per {{ part.what }}</template>
+            </div>
           </div>
           <Slider :model-value="[form[r.field]]" :min="0" :max="300" :step="10" :disabled="!canEdit || off.has(r.key)" @update:model-value="(v) => (form[r.field] = v[0])" />
           <div class="text-right text-sm tabular-nums">
@@ -51,7 +66,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, Slider, Spinner, Switch, TabButtons, TextInput, call, toast } from 'frappe-ui'
+import { Button, Slider, Spinner, Switch, TabButtons, TextInput, call, createResource, toast } from 'frappe-ui'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
 import { useEditing } from '@/composables/useEditing'
@@ -81,6 +96,16 @@ const PRESETS = {
 }
 const form = ref(null)
 const saving = ref(false)
+// the original solver's penalty per miss for each preference (engine/runner.py), scaled by the weight
+const penaltyInfo = createResource({ url: 'timetable_app.api.scheduler.get_penalty_info', method: 'GET', auto: true, onError: () => {} })
+const penalties = computed(() => penaltyInfo.data || {})
+const used = (base, weight) => Math.max(0, Math.round((base * Number(weight || 0)) / 100))
+const fmt = (n) => Number(n).toLocaleString('en-IN')
+const example = computed(() => {
+  const base = penalties.value.faculty_rest?.[0]?.base
+  const weight = form.value?.w_faculty_rest
+  return base && weight != null && !off.value.has('faculty_rest') ? { base, weight, used: used(base, weight) } : null
+})
 // preferences switched off for this cycle; their weights are kept for when they are switched back on
 const off = ref(new Set())
 function toggle(key, on) {

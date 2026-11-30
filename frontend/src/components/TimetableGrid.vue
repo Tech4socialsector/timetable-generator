@@ -14,7 +14,8 @@
             <small v-if="slots[s]?.start_time" class="tt-mono">{{ slots[s].start_time }}–{{ slots[s].end_time }}</small>
             <span v-if="slots[s] && !slots[s].regular" class="tt-pill warn mt-1 !text-[11px]">non-regular</span>
           </th>
-          <td v-for="(d, di) in days" :key="d" :class="{ off: isOff(di, s), over: dropTarget === `${di}-${s}` }"
+          <td v-for="(d, di) in days" :key="d" :class="[{ off: isOff(di, s), over: dropTarget === `${di}-${s}` }, hints ? `hint-${hints[`${di}-${s}`] || 'none'}` : '']"
+            :title="hints ? HINT_TEXT[hints[`${di}-${s}`] || 'none'] : undefined"
             @dragover.prevent="editable && (dropTarget = `${di}-${s}`)" @dragleave="dropTarget = null" @drop.prevent="onDrop(di, s)">
             <!-- dense mode: categories summary -->
             <div v-if="dense" class="flex flex-wrap gap-1">
@@ -26,7 +27,7 @@
             <div v-else class="flex flex-col gap-1.5">
               <button v-for="e in cells[di][s]" :key="e.name + (e.continued ? '-c' : '')" type="button" class="tt-chip"
                 :class="{ hardx: issues[e.name]?.length, cont: e.continued, sel: selected === e.name }"
-                :style="chipVars(e.category)" :draggable="editable && !e.continued" @dragstart="dragging = e" @dragend="dragging = null; dropTarget = null"
+                :style="chipVars(e.category)" :draggable="editable && !e.continued" @dragstart="dragging = e; emit('drag-start', e)" @dragend="dragging = null; dropTarget = null; emit('drag-end')"
                 :title="issues[e.name]?.length ? issues[e.name].map((i) => i.message).join('\n') : `${e.course_name}\n${e.room_name || 'No room'}`"
                 @click="emit('open', e)">
                 <span class="cc">
@@ -63,8 +64,11 @@ const props = defineProps({
   showFaculty: { type: Boolean, default: true },
   selected: { type: String, default: null },
   week: { type: Object, default: null }, // { days, slots_per_day, regular_days }
+  // while a session is dragged: "d-s" -> ok | room | clash (where it can go), from review.move_options
+  hints: { type: Object, default: null },
 })
-const emit = defineEmits(['open', 'drop', 'pick-category'])
+const emit = defineEmits(['open', 'drop', 'pick-category', 'drag-start', 'drag-end'])
+const HINT_TEXT = { ok: 'Can go here without clashes', room: 'No clash for people, but its room is taken then; pick another room', clash: 'Would clash for its cohorts or faculty', none: 'Not possible here' }
 const days = computed(() => props.week?.days || DAYS)
 const spd = computed(() => props.week?.slots_per_day || SLOTS_PER_DAY)
 const SLOTS = computed(() => [...Array(spd.value).keys()])

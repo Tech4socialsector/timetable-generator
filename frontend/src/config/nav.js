@@ -28,6 +28,7 @@ export const NAV = [
       { label: 'Rules & preferences', icon: 'lucide-sliders-horizontal', route: 'Rules' },
       { label: 'Check & generate', icon: 'lucide-play', route: 'Generate', badge: 'generate' },
       { label: 'Timetable checks', icon: 'lucide-check', route: 'Checks', badge: 'checks' },
+      { label: 'Free slots', icon: 'lucide-calendar-search', route: 'FreeSlots' },
       { label: 'What-if', icon: 'lucide-flask-conical', route: 'WhatIf' },
       { label: 'Change requests', icon: 'lucide-move', route: 'ChangeRequests', badge: 'requests' },
       { label: 'Versions & review', icon: 'lucide-layers', route: 'Versions', badge: 'versions' },

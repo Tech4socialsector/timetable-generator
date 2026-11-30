@@ -54,12 +54,13 @@
         </div>
         <TimetableGrid v-else :entries="shown" :slots="v.slots" :week="v.week" :issues="byEntry" :faculty="data?.faculty || {}"
           :dense="view === 'all' && !search" :editable="v.editable" :highlight-free="['cohort', 'faculty', 'room'].includes(view)"
-          :show-faculty="view !== 'faculty'" :selected="selected?.name" @open="openEntry" @drop="onDrop" @pick-category="(c) => { view = 'category'; setTimeout(() => (value = c)) }" />
+          :show-faculty="view !== 'faculty'" :selected="selected?.name" @open="openEntry" @drop="onDrop" :hints="hints" @drag-start="dragStart" @drag-end="hints = null" @pick-category="(c) => { view = 'category'; setTimeout(() => (value = c)) }" />
         <div class="tt-legend border-t border-[var(--tt-line)] px-4 py-3">
           <span><i class="!border-2 !border-[var(--tt-bad)] bg-[var(--tt-bad-soft)]" /> clash</span>
           <span><span class="lucide-hand size-3.5" aria-hidden="true" /> moved by hand</span>
           <span><i style="background: repeating-linear-gradient(135deg, var(--tt-surface-2) 0 3px, var(--tt-line) 3px 4px)" /> non-regular slot or day</span>
           <span v-if="['cohort', 'faculty', 'room'].includes(view)" class="font-medium text-[var(--tt-accent)]">free = nothing scheduled</span>
+          <template v-if="hints"><span><i class="!border-2 !border-[var(--tt-accent)] bg-[var(--tt-accent-soft)]" /> can go here</span><span><i class="!border-2 !border-[var(--tt-brand-2)] bg-[var(--tt-warn-soft)]" /> needs another room</span><span><i class="bg-[var(--tt-bad-soft)]" /> clashes for its students or faculty</span></template>
           <span class="ml-auto">{{ v.editable ? 'Click a session to move it, or drag it to another slot.' : view === 'all' && !search ? 'Skeleton view: categories per slot. Click one to see its sessions.' : 'Read only.' }}</span>
         </div>
       </div>
@@ -109,14 +110,32 @@
     </div>
   </div>
 
+  <Dialog v-model:open="clash.open" title="This move creates clashes" size="xl">
+    <div class="flex flex-col gap-3">
+      <p class="text-[13.5px] text-[var(--tt-muted)]">
+        Moving <b class="text-[var(--tt-fg)]">{{ clash.label }}</b> to <b class="text-[var(--tt-fg)]">{{ clash.where }}</b>:
+        the room may be free, but these people already have classes then.
+      </p>
+      <ul class="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+        <li v-for="(i, n) in clash.issues" :key="n" class="tt-issue hard !py-2"><span class="lucide-circle-x mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span><b class="block text-[12.5px]">{{ ruleLabel(i.rule) }}</b><span class="text-[var(--tt-fg)]">{{ i.message }}</span></span></li>
+      </ul>
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
+        <button type="button" class="tt-btn" @click="clashChoose">Choose slot &amp; room…</button>
+        <button type="button" class="tt-btn" @click="clash.open = false">Cancel</button>
+        <button type="button" class="tt-btn primary" :disabled="clash.busy" @click="clashForce">Move anyway</button>
+      </div>
+    </div>
+  </Dialog>
+
   <EntryDialog v-model:open="entryOpen" :entry="selected" :slots="v?.slots || []" :week="v?.week" :faculty="data?.faculty || {}" :rooms="data?.rooms || []"
     :issues="selected ? byEntry[selected.name] || [] : []" :editable="!!v?.editable" @moved="reloadAll" />
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Alert, Badge, Button, Combobox, Dropdown, ErrorMessage, Select, Spinner, TextInput, call, createResource, dialog, toast } from 'frappe-ui'
+import { Alert, Badge, Button, Combobox, Dialog, Dropdown, ErrorMessage, Select, Spinner, TextInput, call, createResource, toast } from 'frappe-ui'
 import EmptyState from '@/components/EmptyState.vue'
 import EntryDialog from '@/components/EntryDialog.vue'
 import PageHead from '@/components/PageHead.vue'
@@ -124,7 +143,7 @@ import TimetableGrid from '@/components/TimetableGrid.vue'
 import { usePlan } from '@/composables/usePlan'
 import { useVersionActions } from '@/composables/useVersionActions'
 import { session } from '@/session'
-import { api, download } from '@/utils/api'
+import { api, download, errorMessage } from '@/utils/api'
 import { filterEntries, issuesByEntry } from '@/utils/grid'
 import { APPROVAL_THEME, RUN_THEME, formatDuration, formatNumber, ruleLabel } from '@/utils/timetable'
 
@@ -210,23 +229,49 @@ function focusIssue(i) {
   else if (i.cohort) { view.value = 'cohort'; setTimeout(() => (value.value = i.cohort)) }
 }
 
+// while dragging: colour each slot by whether the session can go there (same check as "Choose slot & room")
+const hints = ref(null)
+async function dragStart(e) {
+  if (!v.value?.editable) return
+  try {
+    const r = await call('timetable_app.api.review.move_options', { entry: e.name })
+    const out = {}
+    for (const o of r.options) out[`${o.day_index}-${o.slot_index}`] = o.issues.length ? 'clash' : !r.needs_room || o.current_room_free ? 'ok' : o.free_rooms.length ? 'room' : 'clash'
+    hints.value = out
+  } catch {
+    hints.value = null
+  }
+}
+const clash = reactive({ open: false, busy: false, issues: [], entry: null, day_index: 0, slot_index: 0, label: '', where: '' })
+function clashChoose() {
+  clash.open = false
+  openEntry(clash.entry)
+}
+async function clashForce() {
+  clash.busy = true
+  try {
+    await api('timetable_app.api.review.move_entry', { entry: clash.entry.name, day_index: clash.day_index, slot_index: clash.slot_index, force: 1 }, { silent: true })
+    toast.success('Moved with clashes')
+    clash.open = false
+    reloadAll()
+  } catch (e) {
+    toast.error(errorMessage(e))
+  } finally {
+    clash.busy = false
+  }
+}
+
 async function onDrop({ entry, day_index, slot_index }) {
+  hints.value = null
   try {
     const r = await call('timetable_app.api.review.move_entry', { entry: entry.name, day_index, slot_index })
     if (r.saved) {
       toast.success('Session moved')
       return reloadAll()
     }
-    dialog.confirm({
-      title: 'This move creates clashes',
-      message: r.issues.map((i) => `• ${i.message}`).join('\n'),
-      confirmLabel: 'Move anyway',
-      actions: [{ label: 'Choose slot & room…', onClick: ({ close }) => { close(); openEntry(entry) } }],
-      onConfirm: async () => {
-        await api('timetable_app.api.review.move_entry', { entry: entry.name, day_index, slot_index, force: 1 }, { silent: true })
-        toast.success('Moved with clashes')
-        reloadAll()
-      },
+    Object.assign(clash, {
+      open: true, busy: false, issues: r.issues, entry, day_index, slot_index,
+      label: `${entry.course_code} · ${entry.course_name || ''}`.trim(), where: `${v.value.week.days[day_index]} · ${v.value.slots[slot_index]?.label || `Slot ${slot_index}`}`,
     })
   } catch (e) {
     toast.error(e.messages?.[0] || e.message)
