@@ -4,6 +4,7 @@
   </PageHead>
   <div class="tt-page">
     <PageIntro title="Faculty availability" icon="lucide-users" description="Faculty named in this cycle's Course Plan: when each can teach, and how their teaching load compares with the slots they are free." />
+    <PendingNote :count="pendingCount" />
     <p v-if="notInPlan.length" class="tt-notice mb-4">
       <span class="ic lucide-eye-off size-4 shrink-0" aria-hidden="true" />
       <span class="flex-1">
@@ -12,7 +13,7 @@
       </span>
       <button type="button" class="tt-btn sm" @click="showAll = !showAll">{{ showAll ? 'Hide them' : 'Show them' }}</button>
     </p>
-    <DataTable table-key="faculty" :columns="columns" :rows="rows" :loading="list.list.loading || sections.list.loading" :search-keys="['faculty_id', 'faculty_name', 'program_ids', 'remarks']"
+    <DataTable :pending="pending" table-key="faculty" :columns="columns" :rows="rows" :loading="list.list.loading || sections.list.loading" :search-keys="['faculty_id', 'faculty_name', 'program_ids', 'remarks']"
       search-placeholder="Search name, email, programme" :filters="filters" @row-click="edit">
       <template #cell-faculty_name="{ row, value }">
         <span class="font-medium">{{ value || row.faculty_id }}</span>
@@ -37,6 +38,8 @@ import { Button, createListResource, toast } from 'frappe-ui'
 import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
+import PendingNote from '@/components/PendingNote.vue'
+import { usePending } from '@/composables/usePending'
 import RecordDialog from '@/components/RecordDialog.vue'
 import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
@@ -45,6 +48,8 @@ import { useWeek } from '@/composables/useWeek'
 import { DAY_FIELDS, countAvailable, splitList } from '@/utils/timetable'
 
 const plan = usePlan()
+const { pending, filter: pendingFilter, reload: reloadPending } = usePending('TT Faculty')
+const pendingCount = computed(() => pending.value.size)
 const { canEdit, canEditRow, slots } = useEditing('TT Faculty')
 const week = useWeek()
 const newDefaults = computed(() => Object.fromEntries(DAY_FIELDS.map((f) => [f, week.value.dayFields.includes(f) ? 'ALL' : 'NONE'])))
@@ -77,6 +82,7 @@ const columns = computed(() => [
   { key: 'load', label: 'Load / free', width: 8.5, sortable: false, essential: true },
 ])
 const filters = computed(() => [
+  pendingFilter.value,
   { key: 'program_ids', label: 'Programme', options: [...new Set(rows.value.flatMap((r) => splitList(r.program_ids)))].sort(), match: (r, v) => splitList(r.program_ids).includes(v) },
   { key: '_over', label: 'Load', options: [{ label: 'Over-assigned', value: 'over' }, { label: 'Not teaching', value: 'none' }],
     match: (r, v) => (v === 'over' ? load(r) > available(r) : load(r) === 0) },
@@ -96,6 +102,7 @@ function edit(row) {
   open.value = true
 }
 function saved(doc) {
+  reloadPending()
   list.reload()
   plan.reload()
   if (doc?.faculty_id && !inPlan.value.has(doc.faculty_id.toLowerCase()) && !showAll.value)

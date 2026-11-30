@@ -40,9 +40,9 @@ def _check_upload(plan: str):
 	if frappe.db.get_value("TT Plan", plan, "frozen"):
 		frappe.throw(_("This cycle is frozen. Unfreeze it before uploading data."))
 	if frappe.db.get_value("TT Plan", plan, "status") == "Finalised":
-		frappe.throw(_("This plan is finalised. Reopen it before uploading data."))
+		frappe.throw(_("This term is finalised. Reopen it before uploading data."))
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):
-		frappe.throw(_("A timetable is being generated for this plan. Wait for it to finish or cancel it."))
+		frappe.throw(_("A timetable is being generated for this term. Wait for it to finish or cancel it."))
 
 
 def _read(file_url: str) -> tuple[dict[str, list[dict]], list[str]]:
@@ -294,7 +294,7 @@ def fill_from_master(plan: str) -> dict:
 	out: dict = {"Programmes added from Master Data": 0, "Rooms added from Master Data": 0, "notes": []}
 	if not campus:
 		out["notes"].append(
-			_("This plan has no campus, so nothing was taken from Master Data. Set the campus in Term setup.")
+			_("This term has no campus, so nothing was taken from Master Data. Set the campus in Term setup.")
 		)
 		return out
 

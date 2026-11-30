@@ -64,7 +64,8 @@ class TimetableIntegration(unittest.TestCase):
 	def setUp(self):
 		from timetable_app.api import data_io
 
-		if not frappe.db.exists("TT Campus", "Test"):  # plan campus links to TT Campus
+		self._made_campus = not frappe.db.exists("TT Campus", "Test")  # plan campus links to TT Campus
+		if self._made_campus:
 			frappe.get_doc({"doctype": "TT Campus", "campus_name": "Test"}).insert()
 		self.plan = data_io.create_plan(f"_TT Test {frappe.generate_hash(length=6)}", campus="Test", start_date="2027-01-18", end_date="2027-05-08")
 		self.file = frappe.get_doc({"doctype": "File", "file_name": "tt_test.xlsx", "content": _workbook_bytes(), "is_private": 1}).insert()
@@ -78,6 +79,8 @@ class TimetableIntegration(unittest.TestCase):
 		frappe.db.set_value("TT Plan", self.plan, {"active_version": None, "status": "Setup"})
 		frappe.delete_doc("TT Plan", self.plan, force=1, ignore_permissions=True)
 		frappe.delete_doc("File", self.file.name, force=1, ignore_permissions=True)
+		if self._made_campus and not frappe.db.exists("TT Plan", {"campus": "Test"}):
+			frappe.delete_doc("TT Campus", "Test", force=1, ignore_permissions=True)
 		frappe.db.commit()
 
 	# ------------------------------------------------------------------ helpers

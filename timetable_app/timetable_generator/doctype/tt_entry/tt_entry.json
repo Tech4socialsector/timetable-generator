@@ -46,7 +46,7 @@
    "idx": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Plan",
+   "label": "Term",
    "options": "TT Plan",
    "reqd": 1,
    "search_index": 1
@@ -142,7 +142,7 @@
    "fieldname": "term_id",
    "fieldtype": "Data",
    "idx": 16,
-   "label": "Term"
+   "label": "Sub-term"
   },
   {
    "fieldname": "is_manual",
@@ -183,7 +183,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-30 15:00:00.000000",
+ "modified": "2026-11-30 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Entry",

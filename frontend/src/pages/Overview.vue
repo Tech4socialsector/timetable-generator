@@ -21,7 +21,7 @@
     </div>
     <div v-else-if="ov?.plan.status === 'Finalised'" class="tt-notice">
       <span class="ic lucide-badge-check size-[18px] shrink-0" aria-hidden="true" />
-      <span class="flex-1">This plan is finalised. The approved timetable is published and data is locked until the plan is reopened.</span>
+      <span class="flex-1">This term is finalised. The approved timetable is published and data is locked until the term is reopened.</span>
     </div>
 
     <div v-if="dash.error" class="tt-card"><ErrorMessage :message="errorMessage(dash.error)" /></div>
@@ -56,7 +56,7 @@
               <div class="t"><span class="!text-[var(--tt-fg)]">{{ a.message }}</span><span class="!text-xs">{{ a.by }}</span></div>
             </div>
           </div>
-          <p v-else class="tt-muted text-[13.5px]">Nothing has changed in this plan yet.</p>
+          <p v-else class="tt-muted text-[13.5px]">Nothing has changed in this term yet.</p>
         </section>
       </div>
 

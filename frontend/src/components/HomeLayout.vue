@@ -3,6 +3,6 @@
 </template>
 
 <script setup>
-// Pages outside a plan (plans list, Master Data).
+// Pages outside a term (terms list, Master Data).
 import AppShell from '@/components/AppShell.vue'
 </script>

@@ -4,6 +4,7 @@
   </PageHead>
   <div class="tt-page space-y-4">
     <PageIntro title="Course categories" icon="lucide-tags" description="How groups of courses may be scheduled together. The scheduling type decides which cohort overlaps are allowed." />
+    <PendingNote :count="pendingCount" />
     <div class="grid gap-2 sm:grid-cols-3">
       <div v-for="c in CHOICE_TYPES" :key="c.value" class="rounded-xl border border-outline-gray-2 bg-surface-base p-3 text-sm">
         <div class="flex items-center gap-2">
@@ -13,8 +14,8 @@
         <p class="mt-0.5 text-xs text-ink-gray-5">{{ c.help }}</p>
       </div>
     </div>
-    <DataTable table-key="categories" :columns="columns" :rows="rows" :loading="list.list.loading" :search-keys="['category_id', 'category_name']"
-      :filters="[{ key: 'choice_type', label: 'Scheduling type', options: CHOICE_TYPES.map((c) => ({ label: c.label, value: c.value })) }]" @row-click="edit">
+    <DataTable :pending="pending" table-key="categories" :columns="columns" :rows="rows" :loading="list.list.loading" :search-keys="['category_id', 'category_name']"
+      :filters="[pendingFilter, { key: 'choice_type', label: 'Scheduling type', options: CHOICE_TYPES.map((c) => ({ label: c.label, value: c.value })) }]" @row-click="edit">
       <template #cell-category_id="{ value }"><CategoryChip :id="value" /></template>
       <template #cell-choice_type="{ value }">{{ choiceLabel(value) }}</template>
       <template #cell-sections="{ row }">{{ counts[row.category_id] || 0 }}</template>
@@ -31,6 +32,8 @@ import CategoryChip from '@/components/CategoryChip.vue'
 import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
+import PendingNote from '@/components/PendingNote.vue'
+import { usePending } from '@/composables/usePending'
 import RecordDialog from '@/components/RecordDialog.vue'
 import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
@@ -39,6 +42,8 @@ import { useWeek } from '@/composables/useWeek'
 import { CHOICE_TYPES, choiceLabel, slotName } from '@/utils/timetable'
 
 const plan = usePlan()
+const { pending, filter: pendingFilter, reload: reloadPending } = usePending('TT Category')
+const pendingCount = computed(() => pending.value.size)
 const { canEdit, canEditRow, slots } = useEditing('TT Category')
 const week = useWeek()
 const slotTitle = (n) => slotName(n, week.value.slots, week.value.slots_per_day, week.value.days)
@@ -71,6 +76,7 @@ function edit(row) {
   open.value = true
 }
 function saved() {
+  reloadPending()
   list.reload()
   plan.reload()
 }

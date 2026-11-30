@@ -1,4 +1,4 @@
-// Master Data lists: shown as a tree on the left of the Master Data page.
+// Master Data lists: shown as a tree under Master Data in the side menu (MasterNavTree).
 // `look` gives display names for linked records: look.school(name), look.programme(name).
 import { hhmm } from '@/utils/time'
 

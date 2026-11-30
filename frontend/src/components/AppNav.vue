@@ -4,7 +4,8 @@
     <template v-for="(g, gi) in groups" :key="g.group">
       <div v-if="!collapsed" class="px-2.5 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[.09em] text-[var(--tt-muted)]" :class="{ '!pt-1': gi === 0 }">{{ g.group }}</div>
       <hr v-else-if="gi" class="mx-2 my-2 border-[var(--tt-line-soft)]" />
-      <component :is="item.action ? 'button' : 'router-link'" v-for="item in g.items" :key="item.label" v-bind="item.action ? { type: 'button' } : { to: to(item) }"
+      <template v-for="item in g.items" :key="item.label">
+      <component :is="item.action ? 'button' : 'router-link'" v-bind="item.action ? { type: 'button' } : { to: to(item) }"
         :aria-current="isCurrent(item) ? 'page' : undefined" :title="collapsed ? item.label : undefined" :aria-label="collapsed ? item.label : undefined"
         class="relative flex min-h-10 w-full items-center gap-3 rounded-[8px] px-2.5 py-2 text-left text-[14px] text-[var(--tt-fg)] no-underline hover:bg-[var(--tt-surface-2)] aria-[current=page]:bg-[var(--tt-accent-soft)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--tt-accent)] aria-[current=page]:shadow-[inset_4px_0_0_var(--tt-brand-2)]"
         :class="{ 'justify-center !px-0': collapsed }" @click="onItem(item)">
@@ -18,6 +19,8 @@
           </span>
         </template>
       </component>
+      <MasterNavTree v-if="item.route === 'MasterData' && route.name === 'MasterData' && !collapsed" />
+      </template>
     </template>
 
     <button type="button" class="mt-auto flex min-h-10 w-full items-center gap-3 rounded-[8px] border-t border-[var(--tt-line-soft)] px-2.5 pt-3 text-[13.5px] text-[var(--tt-muted)] hover:text-[var(--tt-fg)]"
@@ -31,6 +34,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import MasterNavTree from '@/components/MasterNavTree.vue'
 import { HOME_NAV, NAV } from '@/config/nav'
 import { useOptionalPlan } from '@/composables/usePlan'
 import { useSettingsDialog } from '@/composables/useSettingsDialog'
@@ -62,7 +66,7 @@ function onItem(item) {
 function isCurrent(item) {
   if (item.action) return false
   // a version's review grid belongs to Versions & review
-  return route.name === item.route || (item.route === 'Versions' && route.name === 'Review')
+  return route.name === item.route || (item.route === 'Versions' && route.name === 'Review') || (item.route === 'Campuses' && route.name === 'Campus')
 }
 
 function badge(item) {

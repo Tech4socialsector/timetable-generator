@@ -42,7 +42,7 @@
             <button v-for="o in VIEWS" :key="o.value" type="button" :aria-pressed="view === o.value" @click="view = o.value">{{ o.label }}</button>
           </div>
           <Combobox v-if="view !== 'all'" v-model="value" class="w-64" :options="valueOptions" :placeholder="`Choose ${viewLabel.toLowerCase()}`" />
-          <Select v-model="term" :options="termOptions" placeholder="All terms" />
+          <Select v-model="term" :options="termOptions" placeholder="All sub-terms" />
           <TextInput v-if="view === 'all'" v-model="search" type="search" placeholder="Course, faculty, room" class="w-56" :debounce="200" />
           <div class="ml-auto flex items-center gap-2">
             <span class="tt-pill acc tabular-nums">{{ shown.length }} sessions</span>
@@ -166,7 +166,7 @@ const valueOptions = computed(() => {
     default: return []
   }
 })
-const termOptions = computed(() => [{ label: 'All terms', value: 'ALL' }, ...[...new Set(entries.value.map((e) => e.term_id))].sort().map((t) => ({ label: t, value: t }))])
+const termOptions = computed(() => [{ label: 'All sub-terms', value: 'ALL' }, ...[...new Set(entries.value.map((e) => e.term_id))].sort().map((t) => ({ label: t, value: t }))])
 const shown = computed(() => {
   let list = filterEntries(entries.value, view.value, value.value, term.value)
   const q = search.value.trim().toLowerCase()

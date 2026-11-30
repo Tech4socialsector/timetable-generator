@@ -1,8 +1,8 @@
 <template>
   <AppShell>
     <div v-if="planCtx.overview.error" class="p-8">
-      <Alert theme="red" title="Could not open this plan" :description="errorMessage(planCtx.overview.error)">
-        <template #actions><Button label="All plans" :route="{ name: 'Plans' }" /></template>
+      <Alert theme="red" title="Could not open this term" :description="errorMessage(planCtx.overview.error)">
+        <template #actions><Button label="All campuses" :route="{ name: 'Campuses' }" /></template>
       </Alert>
     </div>
     <div v-else class="min-h-full bg-[var(--tt-bg)]">

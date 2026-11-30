@@ -13,7 +13,7 @@
     </div>
 
     <p v-if="!canUpload" class="tt-issue soft"><span class="lucide-lock mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      {{ mode === 'add' ? 'You can view this page but not upload: you need rights to add courses, and the plan must not be finalised.' : 'Only the programme office can replace plan data, and not while the plan is finalised.' }}</p>
+      {{ mode === 'add' ? 'You can view this page but not upload: you need rights to add courses, and the term must not be finalised.' : 'Only the programme office can replace a term’s data, and not while the term is finalised.' }}</p>
 
     <section>
       <h2>1. Choose the file</h2>
@@ -23,7 +23,7 @@
         Start from <b>Current Course_Plan</b> above to get this cycle's latest data.
       </p>
       <p v-else class="mt-1 text-[13.5px] text-[var(--tt-muted)]">
-        An .xlsx file with the sheets <b>Programs, Terms, Categories, Rooms, Faculty, Meeting Slots</b> and <b>Course_Plan</b>.
+        An .xlsx file with the sheets <b>Programs, Terms (sub-terms), Categories, Rooms, Faculty, Meeting Slots</b> and <b>Course_Plan</b>.
         If it also has a <b>Timetable</b> sheet, that timetable can be imported as a version.
       </p>
       <FileUploader class="mt-4" file-types=".xlsx" :validate-file="validate" @success="onUploaded">
@@ -54,7 +54,7 @@
         <p v-if="pv.data.ignored_sheets.length" class="tt-notice"><span class="ic lucide-info size-4 shrink-0" aria-hidden="true" />
           <span>Ignored sheets: {{ pv.data.ignored_sheets.join(', ') }}. Only Course_Plan and Categories are read.</span></p>
         <p v-if="!pv.data.campus" class="tt-issue soft"><span class="lucide-map-pin mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          This plan has no campus, so programmes and rooms can't be taken from Master Data. Set the campus in Term setup first.</p>
+          This term has no campus, so programmes and rooms can't be taken from Master Data. Set the campus in Term setup first.</p>
         <div v-if="pv.data.rows.length" class="tt-tbl-wrap max-h-80 overflow-y-auto">
           <table class="tt-tbl">
             <thead class="sticky top-0"><tr><th>Sheet</th><th>Row</th><th>Course / category</th><th>What happens</th></tr></thead>
@@ -90,13 +90,13 @@
       <h2>3. {{ mode === 'add' ? 'Add to this cycle' : 'Replace' }}</h2>
       <p class="mt-1 text-[13.5px] text-[var(--tt-muted)]">
         <template v-if="mode === 'add'">New rows are added and filled cells update existing rows; empty cells keep what is stored. Rows with problems are skipped and listed. Nothing is deleted.</template>
-        <template v-else>Importing <b>replaces</b> all programmes, terms, categories, rooms, faculty, meetings and sections in this plan. Existing timetable versions are kept.</template>
+        <template v-else>Importing <b>replaces</b> all programmes, terms, categories, rooms, faculty, meetings and sections in this term. Existing timetable versions are kept.</template>
       </p>
       <Checkbox v-if="mode === 'replace' && pv.data.timetable_rows" v-model="withTimetable" class="mt-3"
         :label="`Also import the existing timetable (${pv.data.timetable_rows} sessions) as a version`" />
       <div class="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" class="tt-btn primary" :disabled="!canUpload || importing || (mode === 'add' && !changes)" @click="mode === 'add' ? doAdd() : confirmReplace()">
-          <Spinner v-if="importing" class="size-4" /> {{ mode === 'add' ? (changes ? `Add ${changes} rows to this cycle` : 'Nothing new to add') : 'Replace plan data' }}
+          <Spinner v-if="importing" class="size-4" /> {{ mode === 'add' ? (changes ? `Add ${changes} rows to this cycle` : 'Nothing new to add') : 'Replace term data' }}
         </button>
         <span v-if="pv.data.errors" class="text-[13.5px] text-[var(--tt-warn)]">{{ pv.data.errors }} blocking problems; you can still upload and fix them in the app.</span>
       </div>
@@ -173,8 +173,8 @@ async function doAdd() {
 }
 function confirmReplace() {
   dialog.confirm({
-    title: 'Replace plan data?',
-    message: 'All current setup data in this plan will be replaced by the workbook contents.',
+    title: 'Replace term data?',
+    message: 'All current setup data in this term will be replaced by the workbook contents.',
     confirmLabel: 'Replace',
     onConfirm: doReplace,
   })

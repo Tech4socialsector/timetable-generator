@@ -58,14 +58,16 @@ Notes:
 
 Notes:
 
-## 3. Create the cycle (Programme Office lead)
+## 3. Create the term (Programme Office lead)
 
-1. **All plans → New plan**: name, campus, cycle dates. Do not copy another plan.
+1. **Campuses** → open the campus → **New term**: name and term dates. Do not copy another term.
+   - [ ] The top bar then shows **Timetabling / campus / term**; clicking the campus goes back to its terms.
    - [ ] The dialog says time slots come from the campus's Master Data.
+   - [ ] Screens say **Term** (not Plan) and **Sub-term** for the parts of a term.
 2. Open **Term setup**.
    - [ ] The time slots match the Slots in Master Data ("Time slots match … Master Data").
    - [ ] Campus is a drop-down, not free text.
-3. Set teaching days and regular days; add the sub-terms (Term ID, start, end). Save.
+3. Set teaching days and regular days; add the sub-terms (Sub-term ID, start, end). Save.
    - [ ] Saved without errors.
 
 Notes:
@@ -112,7 +114,7 @@ Notes:
 | [ ] Edit an SOD course | SOE PC | Opens read-only; saving through Desk shows "You can only change records of your own school" |
 | [ ] View all schools | SOE PC | All schools' courses are visible |
 | [ ] Edit anything | SOE viewer (`_RO`) | Strip says roles are read-only; nothing can be saved |
-| [ ] See this cycle | Other-campus user | The plan does not appear under All plans; its link gives "no permission" |
+| [ ] See this term | Other-campus user | The campus and its terms do not appear under Campuses; the term's link gives "no permission" |
 | [ ] Upload another school's rows | SOE PO | Those rows are skipped |
 
 Notes:
@@ -122,6 +124,7 @@ Notes:
 1. As **Programme Office lead**, open **Changes to verify** and turn on **Changes need verification**.
 2. As **SOE PO**, change an SOE course's title.
    - [ ] **Changes to verify** shows it as Pending, with before → after; the menu shows a count.
+   - [ ] On **Course list** the course has an amber **Pending** tag, and the note above the list links to Changes to verify.
    - [ ] SOE PO can't verify their own change; another PO can't either.
 3. As **SOE PC**, click **Verified**.
    - [ ] It moves to Verified with the PC's name.
@@ -140,7 +143,7 @@ Notes:
    - [ ] The switched-off row shows **Off** and its slider is locked.
 2. **Check & generate → Check readiness**.
    - [ ] Problems are listed; pending changes (if any) show as a warning.
-3. Fix blocking errors, then **Generate** with a realistic time limit (30–90 minutes for the full plan).
+3. Fix blocking errors, then **Generate** with a realistic time limit (30–90 minutes for the full term).
    - [ ] Progress updates live while it runs (stage and best result so far).
    - [ ] Write down: time taken ______, hard issues ______, preference misses ______.
 4. Open the new version.
@@ -160,6 +163,8 @@ Notes:
    - [ ] **Sessions not placed** is empty for a generated version.
 4. **What-if**: try moving two sessions, **Check**.
    - [ ] Before / after counts and new / resolved clashes show; nothing is saved until **Apply**.
+5. **What-if → Absence or closure**: a faculty member away for one day; then a room closed for the whole week.
+   - [ ] The classes hit are listed, with clash-free slots (faculty) or free suitable rooms (room); nothing is saved.
 
 Notes:
 
@@ -167,7 +172,7 @@ Notes:
 
 1. As **Programme Office lead**, **Submit for approval** on the version.
 2. As **Approver**, **Request changes** with a comment, then (after a fix and resubmit) **Approve**.
-   - [ ] The plan shows as finalised; data pages become read-only.
+   - [ ] The term shows as finalised; data pages become read-only.
 3. **Reports & exports**: download the **Complete workbook** and **Download input workbook**.
    - [ ] Both open in Excel; the input file uses Course_Plan, Course_ID, Course_Title, Scheduling_Type and
          Scheduling_Count.
@@ -179,7 +184,7 @@ Notes:
 1. **Term calendar**: add a holiday on a teaching day and a room booking on a slot where a class is.
    - [ ] Teaching days drop by one on that weekday; the booking shows the clashing class.
    - [ ] Contact hours per course look right for one course you check by hand.
-2. **My timetable**: as a faculty member who is in the plan (their email or linked user), open the page.
+2. **My timetable**: as a faculty member who is in the term (their email or linked user), open the page.
    - [ ] It opens on their own timetable; **Add to calendar (.ics)** imports into Google/Outlook with the holiday left out.
 3. **Change requests**: as **SOE PC**, request to move one class with a reason.
    - [ ] The request shows clashes, if any.
@@ -204,7 +209,7 @@ Notes:
 | Item | Result |
 |---|---|
 | Sections failed | |
-| Solver time on the full plan | |
+| Solver time on the full term | |
 | Hard issues left after review | |
 | Open questions for APU | |
 | Ready for production? (yes / no, why) | |

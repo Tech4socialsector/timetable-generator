@@ -158,7 +158,7 @@ def download_ics(plan: str, kind: str, key: str, version: str | None = None):
 		frappe.throw(_("There is no timetable version yet."))
 	v = check_version(version)
 	if v.plan != plan:
-		frappe.throw(_("That version belongs to another plan."))
+		frappe.throw(_("That version belongs to another term."))
 	p = frappe.db.get_value("TT Plan", plan, ["start_date", "end_date", "plan_name"], as_dict=True)
 	if not (p.start_date and p.end_date):
 		frappe.throw(_("Set the cycle's start and end dates in Term setup first."))

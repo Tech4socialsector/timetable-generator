@@ -60,6 +60,20 @@ class Screens(unittest.TestCase):
 		self.assertEqual(frappe.db.get_value("TT Entry", a["name"], ["day_index", "slot_index"]), (a["day_index"], a["slot_index"]))
 		self.assertRaises(frappe.ValidationError, timetable_checks.simulate, v, [{"entry": a["name"], "day_index": 99, "slot_index": 0}])
 
+	def test_absence_and_room_closure(self):
+		from timetable_app.api import timetable_checks
+
+		v = self._generate()
+		e = next(x for x in self._entries(v) if x["faculty_ids"] and x["room_id"])
+		res = timetable_checks.try_absence(v, "faculty", e["faculty_ids"][0], day_index=e["day_index"])
+		hit = next(a for a in res["affected"] if a["entry"] == e["name"])
+		self.assertTrue(all(not o.startswith(f"{frappe.get_doc('TT Plan', self.plan).teaching_days.split(',')[e['day_index']]} ") for o in hit["options"]))
+		res = timetable_checks.try_absence(v, "room", e["room_id"])  # closed all week
+		self.assertIn(e["name"], [a["entry"] for a in res["affected"]])
+		self.assertTrue(all(e["room_id"] not in a["options"] for a in res["affected"]))
+		self.assertRaises(frappe.ValidationError, timetable_checks.try_absence, v, "faculty", e["faculty_ids"][0])  # day needed
+		self.assertEqual(frappe.db.get_value("TT Entry", e["name"], "day_index"), e["day_index"])  # nothing saved
+
 	def test_calendar_holidays_bookings_and_hours(self):
 		from timetable_app.api import calendar
 

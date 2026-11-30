@@ -51,19 +51,19 @@
    "fieldtype": "Data",
    "idx": 1,
    "in_list_view": 1,
-   "label": "Plan name",
+   "label": "Term name",
    "reqd": 1,
    "unique": 1
   },
   {
+   "description": "People with a campus restriction (Settings → Roles & Permissions → Users) see only their campus's plans.",
    "fieldname": "campus",
    "fieldtype": "Link",
    "idx": 2,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Campus",
-   "options": "TT Campus",
-   "description": "People with a campus restriction (Settings → Roles & Permissions → Users) see only their campus's plans."
+   "options": "TT Campus"
   },
   {
    "fieldname": "academic_year",
@@ -204,11 +204,11 @@
    "label": "Preferred room layout"
   },
   {
+   "description": "Comma-separated: meeting, faculty_rest, faculty_free_day, session_gap, balance, building, layout. These preferences are ignored when generating; their weights are kept.",
    "fieldname": "preferences_off",
    "fieldtype": "Small Text",
-   "label": "Preferences switched off",
-   "description": "Comma-separated: meeting, faculty_rest, faculty_free_day, session_gap, balance, building, layout. These preferences are ignored when generating; their weights are kept.",
-   "idx": 23
+   "idx": 23,
+   "label": "Preferences switched off"
   },
   {
    "fieldname": "solver_section",
@@ -275,46 +275,46 @@
   {
    "fieldname": "verification_section",
    "fieldtype": "Section Break",
-   "label": "Verification and freeze",
-   "idx": 33
+   "idx": 33,
+   "label": "Verification and freeze"
   },
   {
-   "fieldname": "require_verification",
-   "fieldtype": "Check",
-   "label": "Changes need verification",
    "default": "0",
    "description": "Turn on after the initial bulk upload. A change by a PO then waits for a PC of the same school to verify it, and vice versa.",
-   "idx": 34
+   "fieldname": "require_verification",
+   "fieldtype": "Check",
+   "idx": 34,
+   "label": "Changes need verification"
   },
   {
+   "description": "The cycle's data is locked. Unfreeze from Changes to verify.",
    "fieldname": "frozen",
    "fieldtype": "Check",
+   "idx": 35,
    "label": "Frozen",
-   "read_only": 1,
-   "description": "The cycle's data is locked. Unfreeze from Changes to verify.",
-   "idx": 35
+   "read_only": 1
   },
   {
+   "depends_on": "frozen",
    "fieldname": "frozen_by",
    "fieldtype": "Link",
-   "options": "User",
+   "idx": 36,
    "label": "Frozen by",
-   "read_only": 1,
-   "depends_on": "frozen",
-   "idx": 36
+   "options": "User",
+   "read_only": 1
   },
   {
+   "depends_on": "frozen",
    "fieldname": "frozen_on",
    "fieldtype": "Datetime",
+   "idx": 37,
    "label": "Frozen on",
-   "read_only": 1,
-   "depends_on": "frozen",
-   "idx": 37
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-30 18:00:00.000000",
+ "modified": "2026-11-30 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Plan",

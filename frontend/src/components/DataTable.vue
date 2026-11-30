@@ -62,7 +62,7 @@
         <tbody>
           <template v-if="loading && !rows.length">
             <tr v-for="n in 8" :key="n" class="border-b border-outline-gray-1">
-              <td v-for="c in visibleColumns" :key="c.key" class="px-3 py-3"><div class="h-3 animate-pulse rounded bg-surface-gray-2" :style="{ width: `${40 + ((n * 17 + c.key.length * 7) % 50)}%` }" /></td>
+              <td v-for="(c, ci) in visibleColumns" :key="c.key" class="px-3 py-3"><div class="h-3 animate-pulse rounded bg-surface-gray-2" :style="{ width: `${40 + ((n * 17 + c.key.length * 7) % 50)}%` }" /></td>
             </tr>
           </template>
           <tr v-else-if="!filtered.length">
@@ -84,6 +84,7 @@
               <slot :name="`cell-${c.key}`" :row="row" :value="row[c.key]">
                 <CellValue :value="c.format ? c.format(row) : row[c.key]" :type="c.type || (c.align === 'right' ? 'number' : 'text')" :spd="c.spd || 6" :slot-title="c.slotTitle || null" />
               </slot>
+              <span v-if="ci === 0 && pending?.has(row[rowKey])" class="tt-pill warn mt-0.5 !text-[11px]" title="A change to this record is waiting for verification">Pending</span>
             </td>
           </tr>
         </tbody>
@@ -113,6 +114,7 @@ const props = defineProps({
   // Show only pinned + essential columns until the viewer picks others; the picker groups them
   // as Always shown / Shown by default / More columns (A–Z) (Course list, APU workflow).
   essentialDefault: Boolean,
+  pending: { type: Set, default: null }, // row keys with a change waiting for verification (maker-checker)
   maxHeight: { type: String, default: 'calc(100vh - 260px)' },
 })
 const emit = defineEmits(['row-click'])

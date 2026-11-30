@@ -8,7 +8,7 @@
         <div><span class="text-ink-gray-5">Room</span><div class="text-ink-gray-9">{{ entry.room_name || 'No room (virtual)' }}</div></div>
         <div><span class="text-ink-gray-5">Faculty</span><div class="text-ink-gray-9">{{ entry.faculty_ids.map((f) => faculty[f] || f).join(', ') || '—' }}</div></div>
         <div><span class="text-ink-gray-5">Cohorts</span><div class="text-ink-gray-9">{{ entry.cohorts.join(', ') || '—' }}</div></div>
-        <div><span class="text-ink-gray-5">Term</span><div class="text-ink-gray-9">{{ entry.term_id }}</div></div>
+        <div><span class="text-ink-gray-5">Sub-term</span><div class="text-ink-gray-9">{{ entry.term_id }}</div></div>
         <div><span class="text-ink-gray-5">Session</span><div class="text-ink-gray-9">{{ entry.session_type === 'LAB' ? 'Lab' : 'Theory' }} {{ entry.session_index + 1 }}<span v-if="entry.is_manual"> · moved by hand</span></div></div>
       </div>
       <div v-if="issues.length" class="space-y-1 rounded border border-outline-red-3 bg-surface-red-1 p-3 text-sm">

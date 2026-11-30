@@ -5,7 +5,8 @@
   </PageHead>
   <div class="tt-page">
     <PageIntro title="Course list" icon="lucide-book-open" description="Every section to schedule: course, category, faculty, cohorts and the sessions it needs each week. Click a row to edit." />
-    <DataTable table-key="course-plan" essential-default :columns="columns" :rows="rows" :loading="list.list.loading"
+    <PendingNote :count="pendingCount" />
+    <DataTable :pending="pending" table-key="course-plan" essential-default :columns="columns" :rows="rows" :loading="list.list.loading"
       :search-keys="['course_code', 'course_name', 'faculty_ids', 'required_cohorts', 'optional_cohorts', 'category', 'school', 'remarks']"
       search-placeholder="Search Course ID, title, faculty, cohort, school" :filters="filters" @row-click="edit">
       <template #cell-category="{ value }"><CategoryChip v-if="value" :id="value" /></template>
@@ -23,6 +24,8 @@ import CategoryChip from '@/components/CategoryChip.vue'
 import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
+import PendingNote from '@/components/PendingNote.vue'
+import { usePending } from '@/composables/usePending'
 import RecordDialog from '@/components/RecordDialog.vue'
 import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
@@ -32,6 +35,8 @@ import { download } from '@/utils/api'
 import { slotName, splitList } from '@/utils/timetable'
 
 const plan = usePlan()
+const { pending, filter: pendingFilter, reload: reloadPending } = usePending('TT Section')
+const pendingCount = computed(() => pending.value.size)
 const { canEdit, canEditRow, schoolAccess, slots } = useEditing('TT Section')
 const week = useWeek()
 const slotTitle = (n) => slotName(n, week.value.slots, week.value.slots_per_day, week.value.days)
@@ -60,7 +65,7 @@ const columns = [
     { key: 'required_cohorts', label: 'Cohorts', width: 12, type: 'chips' },
     { key: 'allowed_slots', label: 'Allowed slots', width: 8, type: 'slots', slotTitle },
     { key: 'program_ids', label: 'Programmes', width: 9, type: 'chips' },
-    { key: 'term_id', label: 'Term', width: 12 },
+    { key: 'term_id', label: 'Sub-term', width: 12 },
     { key: 'start_date', label: 'Start date', width: 7.5, type: 'date' },
     { key: 'end_date', label: 'End date', width: 7.5, type: 'date' },
     { key: 'preferred_lab_buildings', label: 'Lab buildings', width: 9, type: 'chips' },
@@ -74,9 +79,10 @@ const columns = [
 ]
 const uniq = (k) => [...new Set(rows.value.flatMap((r) => splitList(r[k])))].sort()
 const filters = computed(() => [
+  pendingFilter.value,
   { key: 'category', label: 'Category', options: uniq('category') },
   { key: 'program_ids', label: 'Programme', options: uniq('program_ids'), match: (r, v) => splitList(r.program_ids).includes(v) },
-  { key: 'term_id', label: 'Term', options: uniq('term_id') },
+  { key: 'term_id', label: 'Sub-term', options: uniq('term_id') },
   { key: 'school', label: 'School', options: uniq('school') },
 ])
 const fields = computed(() => [
@@ -84,7 +90,7 @@ const fields = computed(() => [
   { group: 'Course', fieldname: 'section_number', label: 'Section number', type: 'int', reqd: true },
   { group: 'Course', fieldname: 'course_name', label: 'Course title', full: true },
   { group: 'Course', fieldname: 'category', label: 'Category', type: 'select', reqd: true, options: (opt.value.categories || []).map((c) => ({ label: `${c.category_name} (${c.choice_type})`, value: c.category_id })) },
-  { group: 'Course', fieldname: 'term_id', label: 'Term', type: 'select', options: [{ label: 'Full semester', value: 'FULL' }, ...(opt.value.terms || []).map((t) => ({ label: t.term_id, value: t.term_id }))] },
+  { group: 'Course', fieldname: 'term_id', label: 'Sub-term', type: 'select', options: [{ label: 'Whole term', value: 'FULL' }, ...(opt.value.terms || []).map((t) => ({ label: t.term_id, value: t.term_id }))] },
   { group: 'Course', fieldname: 'program_ids', label: 'Programmes', type: 'tags', case: 'upper', options: () => (opt.value.programmes || []).map((p) => ({ label: p.program_name, value: p.program_id })) },
   { group: 'Course', fieldname: 'school', label: 'School' },
   { group: 'Course', fieldname: 'credits', label: 'Credits', type: 'float' },
@@ -112,6 +118,7 @@ function edit(row) {
   open.value = true
 }
 function saved() {
+  reloadPending()
   list.reload()
   plan.reload()
 }

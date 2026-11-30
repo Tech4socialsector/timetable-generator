@@ -3,11 +3,12 @@ import { loadSession, session } from './session'
 
 const routes = [
   {
-    // app-level pages (no plan): plans list and Master Data
+    // app-level pages (outside a term): campuses, a campus's terms, Master Data
     path: '/',
     component: () => import('./components/HomeLayout.vue'),
     children: [
-      { path: '', name: 'Plans', component: () => import('./pages/Plans.vue') },
+      { path: '', name: 'Campuses', component: () => import('./pages/Campuses.vue') },
+      { path: 'campuses/:campus', name: 'Campus', component: () => import('./pages/Campus.vue'), props: true },
       { path: 'master-data/:list?', name: 'MasterData', component: () => import('./pages/MasterData.vue'), props: true },
     ],
   },

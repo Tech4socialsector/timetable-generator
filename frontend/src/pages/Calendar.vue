@@ -49,7 +49,9 @@
       </div>
 
       <section class="tt-card">
-        <div class="tt-card-h"><div><h2>Room bookings</h2><p>One-off uses of a room, e.g. exams or events. A clash means a class is timetabled in that room then.</p></div></div>
+        <div class="tt-card-h"><div><h2>Room bookings</h2><p>One-off uses of a room, e.g. exams or events. A clash means a class is timetabled in that room then; move the class or pick another room.
+            The solver plans a repeating week, so it can't avoid single dates. A room that is unavailable every week is blocked in
+            <router-link class="text-[var(--tt-accent)] underline" :to="{ name: 'Rooms', params: { plan: plan.name } }">Classrooms &amp; labs</router-link>.</p></div></div>
         <p v-if="!c.bookings.length" class="text-[13.5px] text-[var(--tt-muted)]">No bookings yet.</p>
         <div v-else class="tt-tbl-wrap">
           <table class="tt-tbl">
@@ -67,13 +69,13 @@
 
       <section class="tt-card">
         <div class="tt-card-h">
-          <div><h2>Contact hours per course</h2><p>Hours a week in the timetable, times the teaching days in the course's term (holidays left out).</p></div>
+          <div><h2>Contact hours per course</h2><p>Hours a week in the timetable, times the teaching days in the course's sub-term, or the whole term (holidays left out).</p></div>
           <TextInput v-model="q" type="search" placeholder="Search course" class="w-56" />
         </div>
         <p v-if="!c.courses.length" class="text-[13.5px] text-[var(--tt-muted)]">No timetable to count yet.</p>
         <div v-else class="tt-tbl-wrap max-h-[28rem] overflow-y-auto">
           <table class="tt-tbl">
-            <thead class="sticky top-0"><tr><th>Course</th><th>Term</th><th class="num">Sessions / week</th><th class="num">Hours / week</th><th class="num">Classes in term</th><th class="num">Contact hours</th></tr></thead>
+            <thead class="sticky top-0"><tr><th>Course</th><th>Sub-term</th><th class="num">Sessions / week</th><th class="num">Hours / week</th><th class="num">Classes</th><th class="num">Contact hours</th></tr></thead>
             <tbody>
               <tr v-for="r in courses" :key="r.section_key">
                 <td><b>{{ r.course_code }}</b> <span class="text-[var(--tt-muted)]">{{ r.course_name }}</span></td><td>{{ r.term_id }}</td>

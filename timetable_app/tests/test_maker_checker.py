@@ -102,6 +102,15 @@ class MakerChecker(unittest.TestCase):
 		changes.verify(c.name)
 		self.assertEqual(frappe.db.get_value("TT Change", c.name, "status"), "Verified")
 
+	def test_pending_refs_for_list_tags(self):
+		from timetable_app.api import changes
+
+		frappe.set_user(self.po)
+		self._save("TT Section", self.sec, course_name="New title")
+		self.assertEqual(changes.get_pending_refs(self.plan, "TT Section"), [self.sec])
+		self.assertEqual(changes.get_pending_refs(self.plan, "TT Faculty"), [])
+		self.assertRaises(frappe.ValidationError, changes.get_pending_refs, self.plan, "TT Room")
+
 	def test_edits_fold_into_one_change_and_reverting_clears_it(self):
 		frappe.set_user(self.po)
 		self._save("TT Section", self.sec, course_name="A")

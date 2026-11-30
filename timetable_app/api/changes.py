@@ -9,7 +9,7 @@ from frappe import _
 from frappe.utils import cint, now_datetime
 
 from timetable_app.api.common import check_plan, require_manager
-from timetable_app.maker_checker import can_check
+from timetable_app.maker_checker import TRACKED, can_check
 
 STATUSES = ("Pending", "Verified", "Rejected")
 
@@ -70,6 +70,15 @@ def get_changes(plan: str, status: str = "Pending", limit: int = 300) -> dict:
 		"waiting_for_me": sum(1 for c in pending if can_check(c)),
 		"plan": {**p, "frozen_by_name": frappe.utils.get_fullname(p.frozen_by) if p.frozen_by else None},
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_pending_refs(plan: str, doctype: str) -> list[str]:
+	"""Records of one type with a change waiting for verification (for the Pending tag on list pages)."""
+	check_plan(plan)
+	if doctype not in TRACKED:
+		frappe.throw(_("Changes to {0} are not verified.").format(doctype))
+	return frappe.get_list("TT Change", filters={"plan": plan, "ref_doctype": doctype, "status": "Pending"}, pluck="ref_name", limit_page_length=0)
 
 
 def _load(change: str):

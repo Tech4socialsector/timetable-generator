@@ -56,7 +56,7 @@
       <div class="mt-4 flex items-center gap-3">
         <Button variant="solid" icon-left="lucide-play" label="Generate" :loading="starting"
           :disabled="!session.is_manager || !!runningVersion || (readiness && !readiness.ok) || finalised" @click="generate" />
-        <span v-if="finalised" class="text-sm text-ink-gray-6">The plan is finalised; reopen it from Versions to generate again.</span>
+        <span v-if="finalised" class="text-sm text-ink-gray-6">The term is finalised; reopen it from Versions to generate again.</span>
         <span v-else-if="!readiness" class="text-sm text-ink-gray-6">Run the readiness check first.</span>
         <span v-else-if="!readiness.ok" class="text-sm text-ink-red-7">Fix the blocking problems first.</span>
       </div>

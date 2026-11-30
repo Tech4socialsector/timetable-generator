@@ -153,3 +153,63 @@ def simulate(version: str, moves: list[dict] | str) -> dict:
 		"resolved": [i for i in before_issues if key(i) not in a],
 		"moves": described,
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def try_absence(version: str, kind: str, key: str, day_index: int | None = None, slot_index: int | None = None) -> dict:
+	"""Which classes a faculty member's absence or a room closure would hit, and where they could go. Saves nothing.
+
+	kind "faculty": the person is away (a whole day, or one slot of it); each hit class gets its clash-free start
+	slots outside the absence, keeping its room. kind "room": the room is closed (the whole week, a day, or one
+	slot); each hit class gets the suitable rooms free at the same time.
+	"""
+	from timetable_app.api.review import _conflicts_for, _room_suits
+
+	v = check_version(version)
+	if kind not in ("faculty", "room") or not key:
+		frappe.throw(_("Choose a faculty member or a room."))
+	entries = entry_dicts(version)
+	ctx = build_context(v.plan)
+	week = ctx.week
+	spd = week.slots_per_day
+	if day_index in (None, ""):
+		if kind == "faculty":
+			frappe.throw(_("Choose the day the faculty member is away."))
+		blocked = set(range(week.total))
+	else:
+		d = cint(day_index)
+		if not 0 <= d < len(week.days):
+			frappe.throw(_("Choose a day of the cycle's week."))
+		blocked = {d * spd + cint(slot_index)} if slot_index not in (None, "") else set(range(d * spd, (d + 1) * spd))
+	key = key.lower() if kind == "faculty" else key
+	if kind == "room" and key not in ctx.rooms:
+		frappe.throw(_("Unknown room {0}.").format(key))
+
+	def hit(e):
+		mine = key in [f.lower() for f in e["faculty_ids"]] if kind == "faculty" else e["room_id"] == key
+		return mine and bool(set(occupied(e, spd)) & blocked)
+
+	def where(e):
+		return f"{week.days[e['day_index']]} slot {e['slot_index']}{' · ' + e['room_id'] if e['room_id'] else ''}"
+
+	affected = []
+	for e in (e for e in entries if hit(e)):
+		item = {"entry": e["name"], "session_key": e["session_key"], "course_name": e["course_name"], "where": where(e), "options": []}
+		if kind == "faculty":
+			for start in range(week.total):
+				d, s = week.split(start)
+				if s + int(e["duration"] or 1) > spd:
+					continue
+				cand = {**e, "day_index": d, "slot_index": s}
+				if set(occupied(cand, spd)) & blocked or (d, s) == (e["day_index"], e["slot_index"]):
+					continue
+				if not _conflicts_for(cand, entries, ctx):
+					item["options"].append(f"{week.days[d]} slot {s}")
+		else:
+			span = set(occupied(e, spd))
+			busy = {o["room_id"] for o in entries if o["name"] != e["name"] and o["room_id"] and span & set(occupied(o, spd)) and ctx.terms_overlap(e["term_id"], o["term_id"])}
+			item["options"] = sorted(
+				rid for rid, r in ctx.rooms.items() if rid != key and rid not in busy and span <= r["slots"] and _room_suits(e, r, ctx)
+			)
+		affected.append(item)
+	return {"affected": affected, "kind": kind}

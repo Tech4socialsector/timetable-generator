@@ -4,11 +4,12 @@
   </PageHead>
   <div class="tt-page space-y-4">
     <PageIntro title="Meetings" icon="lucide-calendar-clock" description="Programme meeting and seminar slots that classes should avoid." />
+    <PendingNote :count="pendingCount" />
     <p class="max-w-3xl text-sm text-ink-gray-6">
       Programme meeting and seminar slots. The solver avoids scheduling classes of that programme in these slots (high-priority preference).
       Faculty-only and both-type meetings also count as busy days for the faculty free-day rule. Use programme <b>GLOBAL</b> for everyone.
     </p>
-    <DataTable table-key="meetings" :columns="columns" :rows="rows" :loading="list.list.loading" :search-keys="['program_id', 'term_id', 'description']" @row-click="edit">
+    <DataTable :pending="pending" table-key="meetings" :columns="columns" :rows="rows" :loading="list.list.loading" :search-keys="['program_id', 'term_id', 'description']" :filters="[pendingFilter]" @row-click="edit">
       <template #cell-meeting_slots="{ value }">
         <div class="flex flex-wrap gap-1">
           <span v-for="s in parseInts(value)" :key="s" class="rounded bg-surface-gray-2 px-1.5 py-0.5 text-xs">{{ slotName(s, slots, week.slots_per_day, week.days) }}</span>
@@ -27,6 +28,8 @@ import { Button } from 'frappe-ui'
 import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
+import PendingNote from '@/components/PendingNote.vue'
+import { usePending } from '@/composables/usePending'
 import RecordDialog from '@/components/RecordDialog.vue'
 import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
@@ -35,6 +38,8 @@ import { useWeek } from '@/composables/useWeek'
 import { parseInts, slotName } from '@/utils/timetable'
 
 const plan = usePlan()
+const { pending, filter: pendingFilter, reload: reloadPending } = usePending('TT Meeting')
+const pendingCount = computed(() => pending.value.size)
 const { canEdit, canEditRow, slots } = useEditing('TT Meeting')
 const week = useWeek()
 const attendee = { STUDENT_ONLY: 'Students only', FACULTY_ONLY: 'Faculty only', BOTH: 'Students and faculty' }
@@ -44,14 +49,14 @@ const opt = computed(() => plan.options.data || {})
 // The workbook's Meeting Slots sheet, in the same order.
 const columns = [
   { key: 'program_id', label: 'Programme', width: 9, sticky: true, class: 'font-medium text-ink-gray-9' },
-  { key: 'term_id', label: 'Term', width: 13 },
+  { key: 'term_id', label: 'Sub-term', width: 13 },
   { key: 'meeting_slots', label: 'Meeting slots', width: 26, sortable: false },
   { key: 'attendee_type', label: 'Attendees', width: 10 },
   { key: 'description', label: 'Description', width: 14 },
 ]
 const fields = computed(() => [
   { fieldname: 'program_id', label: 'Programme', type: 'select', reqd: true, options: [{ label: 'GLOBAL (all programmes)', value: 'GLOBAL' }, ...(opt.value.programmes || []).map((p) => ({ label: `${p.program_name} (${p.program_id})`, value: p.program_id }))] },
-  { fieldname: 'term_id', label: 'Term', type: 'select', options: [{ label: 'Full semester', value: 'FULL' }, ...(opt.value.terms || []).map((t) => ({ label: t.term_id, value: t.term_id }))] },
+  { fieldname: 'term_id', label: 'Sub-term', type: 'select', options: [{ label: 'Whole term', value: 'FULL' }, ...(opt.value.terms || []).map((t) => ({ label: t.term_id, value: t.term_id }))] },
   { fieldname: 'attendee_type', label: 'Attendees', type: 'select', options: Object.entries(attendee).map(([value, label]) => ({ label, value })) },
   { fieldname: 'description', label: 'Description' },
   { fieldname: 'meeting_slots', label: 'Meeting slots', type: 'slots', reqd: true },
@@ -63,6 +68,7 @@ function edit(row) {
   open.value = true
 }
 function saved() {
+  reloadPending()
   list.reload()
   plan.reload()
 }

@@ -24,8 +24,10 @@ SUBMIT_ONLY = {"submit", "cancel", "amend"}
 # turning a right on also turns on what it needs; turning one off turns off what needs it
 NEEDS = {"write": ["read"], "create": ["read", "write"], "delete": ["read"], "submit": ["read", "write"],
 		 "cancel": ["read", "write", "submit"], "amend": ["read", "write", "submit", "cancel"]}  # fmt: skip
+# what the screens call these record types (APU wording: a plan is a "Term", its terms are "Sub-terms")
+LABELS = {"TT Plan": "Term", "TT Term": "Sub-term"}
 SCREENS = {
-	"TT Plan": "Plans", "TT Section": "Course list", "TT Faculty": "Faculty availability", "TT Room": "Classrooms & labs",
+	"TT Plan": "Terms", "TT Section": "Course list", "TT Faculty": "Faculty availability", "TT Room": "Classrooms & labs",
 	"TT Category": "Course categories", "TT Meeting": "Meetings", "TT Term": "Term setup", "TT Programme": "Term setup",
 	"TT Version": "Versions & approval", "TT Entry": "Review & adjust", "TT Settings": "Settings", "TT Campus": "Master Data",
 	"TT School": "Master Data", "TT Programme Master": "Master Data", "TT Cohort": "Master Data", "TT Room Master": "Master Data",
@@ -280,7 +282,7 @@ def get_role_permissions(role: str) -> list[dict]:
 	for dt in _app_doctypes():
 		meta = frappe.get_meta(dt)
 		out.append({
-			"doctype": dt, "label": dt.removeprefix("TT "), "screen": SCREENS.get(dt, ""), "submittable": bool(meta.is_submittable),
+			"doctype": dt, "label": LABELS.get(dt, dt.removeprefix("TT ")), "screen": SCREENS.get(dt, ""), "submittable": bool(meta.is_submittable),
 			"single": bool(meta.issingle), "customised": dt in customised, "rights": _rights(dt, role),
 		})  # fmt: skip
 	return out

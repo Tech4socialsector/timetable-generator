@@ -70,7 +70,7 @@ function editCampuses(u) {
   }
   dialog.prompt({
     title: `Campuses for ${u.full_name || u.name}`,
-    message: 'Tick the campuses whose plans and Master Data this person can see. Leave all unticked for every campus.',
+    message: 'Tick the campuses whose terms and Master Data this person can see. Leave all unticked for every campus.',
     fields: props.campuses.map((c, i) => ({ name: `c${i}`, label: c, type: 'checkbox', defaultValue: u.campuses.includes(c) })),
     confirmLabel: 'Save',
     onConfirm: async ({ values }) => {

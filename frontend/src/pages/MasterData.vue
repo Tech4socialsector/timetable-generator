@@ -7,20 +7,24 @@
         <p>Lists shared by every timetable cycle on a campus: schools, programmes, cohorts, classrooms, faculty and slots. Set them up once; each cycle’s upload is checked against them.</p>
       </div>
       <div v-if="campus" class="tt-actions items-center">
-        <Select v-model="campusModel" class="min-w-[180px]" :options="campuses" aria-label="Campus" />
+        <label class="flex items-center gap-2 text-[13px] font-medium text-[var(--tt-muted)]">
+          Campus <Select v-model="campusModel" class="min-w-[180px]" :options="campuses" aria-label="Campus" />
+        </label>
+        <button v-if="summary.data?.can_add_campus" type="button" class="tt-btn" title="Add another campus" @click="promptCampus">
+          <span class="lucide-map-pin-plus size-[18px]" aria-hidden="true" /> New campus
+        </button>
+        <Select v-if="navCollapsed" v-model="listModel" class="min-w-[200px]" :options="listOptions" aria-label="List" />
         <button v-if="canCopy" type="button" class="tt-btn" @click="uploadOpen = true">
           <span class="lucide-file-spreadsheet size-[18px]" aria-hidden="true" /> Upload Excel
         </button>
         <button v-if="canCopy" type="button" class="tt-btn" @click="copyOpen = true">
-          <span class="lucide-copy size-[18px]" aria-hidden="true" /> Copy from a plan
+          <span class="lucide-copy size-[18px]" aria-hidden="true" /> Copy from a term
         </button>
       </div>
     </div>
 
     <div v-if="summary.error" class="tt-card"><ErrorMessage :message="errorMessage(summary.error)" /></div>
-    <div v-else-if="!summary.data" class="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-      <div class="h-80 animate-pulse rounded-[10px] bg-surface-gray-2" /><div class="h-80 animate-pulse rounded-[10px] bg-surface-gray-2" />
-    </div>
+    <div v-else-if="!summary.data" class="h-80 animate-pulse rounded-[10px] bg-surface-gray-2" />
 
     <section v-else-if="!campus" class="tt-card">
       <EmptyState icon="lucide-map-pin" title="No campus yet" description="Master data is kept per campus. Add the first campus to start.">
@@ -31,34 +35,14 @@
       </EmptyState>
     </section>
 
-    <div v-else class="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-      <nav class="tt-card !gap-1 !p-2" aria-label="Master lists">
-        <div v-for="g in MASTER_GROUPS" :key="g.group">
-          <button type="button" class="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[12px] font-semibold uppercase tracking-[.07em] text-[var(--tt-muted)] hover:bg-[var(--tt-surface-2)]"
-            :aria-expanded="!closed.has(g.group)" @click="toggle(g.group)">
-            <span :class="closed.has(g.group) ? 'lucide-chevron-right' : 'lucide-chevron-down'" class="size-4" aria-hidden="true" />
-            <span class="flex-1">{{ g.group }}</span>
-          </button>
-          <div v-show="!closed.has(g.group)" class="mb-1 ml-3 border-l border-[var(--tt-line-soft)] pl-2">
-            <router-link v-for="k in g.lists" :key="k" :to="{ name: 'MasterData', params: { list: k }, query: { campus } }"
-              :aria-current="k === active ? 'page' : undefined"
-              class="flex min-h-10 items-center gap-2.5 rounded-[7px] border border-transparent px-2.5 py-2 text-[14px] text-[var(--tt-fg)] hover:bg-[var(--tt-surface-2)] aria-[current=page]:border-[var(--tt-accent)] aria-[current=page]:bg-[var(--tt-accent-soft)] aria-[current=page]:font-medium">
-              <span :class="defs[k].icon" class="size-[18px] text-[var(--tt-muted)]" aria-hidden="true" />
-              <span class="flex-1 truncate">{{ defs[k].label }}</span>
-              <span class="tt-pill tabular-nums">{{ summary.data.counts[k] ?? '–' }}</span>
-            </router-link>
-          </div>
-        </div>
-      </nav>
-      <MasterList :key="`${campus}:${active}:${reloads}`" :campus="campus" :list-key="active" :def="defs[active]"
-        :can-edit="!!summary.data.can_edit[active]" @changed="refresh" />
-    </div>
+    <MasterList v-else :key="`${campus}:${active}:${reloads}`" :campus="campus" :list-key="active" :def="defs[active]"
+      :can-edit="!!summary.data.can_edit[active]" @changed="refresh" />
 
     <MasterUpload v-if="campus" v-model:open="uploadOpen" :campus="campus" @imported="afterImport" />
-    <Dialog v-model:open="copyOpen" title="Copy master data from a plan" size="md">
+    <Dialog v-model:open="copyOpen" title="Copy master data from a term" size="md">
       <div class="space-y-4">
-        <p class="text-p-sm text-ink-gray-6">Adds the plan’s schools, programmes, cohorts, rooms, faculty and slots to <b>{{ campus }}</b>. Records that already exist are left unchanged.</p>
-        <Select v-model="copyPlan" class="w-full" label="Plan" :options="(plans.data || []).map((p) => ({ label: p.plan_name, value: p.name }))" placeholder="Choose a plan" />
+        <p class="text-p-sm text-ink-gray-6">Adds the term’s schools, programmes, cohorts, rooms, faculty and slots to <b>{{ campus }}</b>. Records that already exist are left unchanged.</p>
+        <Select v-model="copyPlan" class="w-full" label="Term" :options="(plans.data || []).map((p) => ({ label: p.plan_name, value: p.name }))" placeholder="Choose a term" />
         <ErrorMessage :message="copyError" />
         <div class="flex justify-end gap-2">
           <Button label="Cancel" @click="copyOpen = false" />
@@ -70,13 +54,15 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, call, createListResource, createResource, Dialog, ErrorMessage, Select, TextInput, toast } from 'frappe-ui'
+import { Button, call, createListResource, createResource, Dialog, dialog, ErrorMessage, Select, TextInput, toast } from 'frappe-ui'
 import EmptyState from '@/components/EmptyState.vue'
 import MasterList from '@/components/master/MasterList.vue'
 import MasterUpload from '@/components/master/MasterUpload.vue'
 import PageHead from '@/components/PageHead.vue'
+import { useMasterSummary } from '@/composables/useMasterSummary'
+import { useNavCollapsed } from '@/composables/useNavCollapsed'
 import { MASTER_GROUPS, masterLists } from '@/config/masterData'
 import { errorMessage } from '@/utils/api'
 
@@ -84,12 +70,9 @@ const props = defineProps({ list: { type: String, default: '' } })
 const route = useRoute()
 const router = useRouter()
 
-const summary = createResource({
-  url: 'timetable_app.api.master_data.get_summary',
-  method: 'GET',
-  makeParams: () => (campus.value ? { campus: campus.value } : {}), // GET would send a missing value as 'undefined'
-  onError: () => {},
-})
+// the side menu shows the lists as a tree; with the menu collapsed, a picker in the header does instead
+const { summary, campus: summaryCampus } = useMasterSummary()
+const navCollapsed = useNavCollapsed()
 const campuses = computed(() => summary.data?.campuses || [])
 const campus = computed(() => {
   const q = route.query.campus
@@ -100,6 +83,11 @@ const campusModel = computed({
   set: (c) => router.replace({ name: 'MasterData', params: { list: active.value }, query: { campus: c } }),
 })
 const active = computed(() => (defs.value[props.list] ? props.list : 'schools'))
+const listOptions = computed(() => MASTER_GROUPS.flatMap((g) => g.lists.map((k) => ({ label: `${g.group} · ${defs.value[k].label}`, value: k }))))
+const listModel = computed({
+  get: () => active.value,
+  set: (k) => router.push({ name: 'MasterData', params: { list: k }, query: { campus: campus.value } }),
+})
 
 // display names for linked records, and options for the edit forms
 const linked = (doctype, fields) =>
@@ -133,24 +121,36 @@ function refresh() {
   summary.reload().catch(() => {})
   loadLookups()
 }
+summaryCampus.value = route.query.campus || ''
 summary.reload().catch(() => {})
 watch(campus, (c, old) => {
+  summaryCampus.value = c
   if (c && c !== old) refresh()
 })
 
-const closed = reactive(new Set())
-const toggle = (g) => (closed.has(g) ? closed.delete(g) : closed.add(g))
-
 const newCampus = ref('')
+async function createCampus(name) {
+  const doc = await call('frappe.client.insert', { doc: { doctype: 'TT Campus', campus_name: name.trim() } })
+  await router.replace({ name: 'MasterData', params: { list: active.value }, query: { campus: doc.name } })
+  summary.reload().catch(() => {})
+  toast.success(`${doc.name} added; its lists start empty`)
+}
 async function addCampus() {
   try {
-    const doc = await call('frappe.client.insert', { doc: { doctype: 'TT Campus', campus_name: newCampus.value.trim() } })
+    await createCampus(newCampus.value)
     newCampus.value = ''
-    await router.replace({ name: 'MasterData', query: { campus: doc.name } })
-    summary.reload().catch(() => {})
   } catch (e) {
     toast.error(errorMessage(e))
   }
+}
+function promptCampus() {
+  dialog.prompt({
+    title: 'New campus',
+    message: 'Each campus has its own schools, programmes, cohorts, rooms, faculty and slots. Switch between campuses with the Campus picker.',
+    fields: [{ name: 'name', label: 'Campus name', placeholder: 'e.g. Bhopal', required: true }],
+    confirmLabel: 'Add campus',
+    onConfirm: async ({ values }) => createCampus(values.name),
+  })
 }
 
 const uploadOpen = ref(false)

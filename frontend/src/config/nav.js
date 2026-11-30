@@ -43,9 +43,9 @@ export const NAV = [
   },
 ]
 
-// Side menu outside a plan (plans list, Master Data)
+// Side menu outside a term (campuses, a campus's terms, Master Data)
 export const HOME_NAV = [
-  { group: 'Workspace', items: [{ label: 'All plans', icon: 'lucide-layout-grid', route: 'Plans', app: true }] },
+  { group: 'Workspace', items: [{ label: 'Campuses', icon: 'lucide-map-pin', route: 'Campuses', app: true }] },
   { group: 'Setup & data', items: [{ label: 'Master Data', icon: 'lucide-database', route: 'MasterData', app: true }] },
   { group: 'Admin', items: [{ label: 'Settings', icon: 'lucide-settings', action: 'settings' }] },
 ]

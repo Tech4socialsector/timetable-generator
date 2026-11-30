@@ -46,7 +46,7 @@
 
     <section class="space-y-2 rounded-xl border border-outline-gray-2 bg-surface-base p-4">
       <h2 class="font-medium text-ink-gray-8">Input data</h2>
-      <p class="text-sm text-ink-gray-5">The plan's data as a planning workbook, re-importable into any plan.</p>
+      <p class="text-sm text-ink-gray-5">The term's data as a planning workbook, re-importable into any term.</p>
       <Button icon-left="lucide-download" label="Download input workbook" @click="download('timetable_app.api.data_io.export_inputs', { plan: plan.name })" />
     </section>
   </div>

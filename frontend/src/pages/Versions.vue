@@ -1,6 +1,6 @@
 <template>
   <PageHead title="Versions & review">
-    <Button v-if="finalised && session.is_manager" icon-left="lucide-lock-open" label="Reopen plan" @click="actions.reopen()" />
+    <Button v-if="finalised && session.is_manager" icon-left="lucide-lock-open" label="Reopen term" @click="actions.reopen()" />
     <Button v-if="session.is_manager" variant="solid" icon-left="lucide-play" label="Generate" :route="{ name: 'Generate', params: { plan: plan.name } }" />
   </PageHead>
   <div class="tt-page space-y-4">

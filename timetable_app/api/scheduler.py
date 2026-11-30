@@ -105,10 +105,10 @@ def generate(plan: str, label: str | None = None, time_limit: int | None = None,
 	check_plan(plan, "write")
 	require_manager()
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):
-		frappe.throw(_("A timetable is already being generated for this plan."))
+		frappe.throw(_("A timetable is already being generated for this term."))
 	p = frappe.get_doc("TT Plan", plan)
 	if p.status == "Finalised":
-		frappe.throw(_("This plan is finalised. Reopen it to generate new versions."))
+		frappe.throw(_("This term is finalised. Reopen it to generate new versions."))
 
 	result = _build(plan)
 	if not result.ok:
@@ -121,7 +121,7 @@ def generate(plan: str, label: str | None = None, time_limit: int | None = None,
 	if hint_from:
 		hv = check_version(hint_from)
 		if hv.plan != plan:
-			frappe.throw(_("The starting version belongs to another plan."))
+			frappe.throw(_("The starting version belongs to another term."))
 
 	# switched-off preferences run with weight 0; the version records which were off
 	off = set(split_list(p.get("preferences_off") or ""))

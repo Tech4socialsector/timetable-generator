@@ -111,7 +111,7 @@ function newUser() {
       { name: 'last_name', label: 'Last name' },
       { name: 'role', label: 'Role', type: 'select', options: (roles.data?.roles || []).map((r) => ({ label: r.role, value: r.role })), defaultValue: selected.value },
       { name: 'campus', label: 'Campus', type: 'select', options: [{ label: 'All campuses', value: '' }, ...(roles.data?.campuses || []).map((c) => ({ label: c, value: c }))], defaultValue: '',
-        description: 'Limits the person to this campus’s plans and Master Data. More campuses can be added on the Users tab.' },
+        description: 'Limits the person to this campus’s terms and Master Data. More campuses can be added on the Users tab.' },
       { name: 'welcome', label: 'Send a welcome email to set a password', type: 'checkbox', defaultValue: true },
     ],
     confirmLabel: 'Create user',

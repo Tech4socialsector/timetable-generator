@@ -239,7 +239,7 @@ def copy_version(version: str, label: str | None = None) -> str:
 	if src.run_status != "Completed":
 		frappe.throw(_("Only completed versions can be copied."))
 	if frappe.db.get_value("TT Plan", v.plan, "status") == "Finalised":
-		frappe.throw(_("The plan is finalised. Reopen it before creating a new version."))
+		frappe.throw(_("The term is finalised. Reopen it before creating a new version."))
 	new = frappe.get_doc({
 		"doctype": "TT Version", "plan": src.plan, "version_label": label or f"{src.version_label} (copy)", "source": src.source,
 		"run_status": "Completed", "approval_status": "Draft", "solver_status": src.solver_status, "objective": src.objective,
