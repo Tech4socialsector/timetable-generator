@@ -50,7 +50,6 @@ function go(i) {
   const params = { plan: plan.name }
   if (t.action === 'settings') openSettings()
   else if (t.app) router.push({ name: t.route })
-  else if (t.route === 'Review') router.push({ name: 'Versions', params })
   else router.push({ name: t.route, params, query: t.q ? { q: t.q } : {} })
   picked.value = null
   query.value = ''

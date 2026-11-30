@@ -27,11 +27,10 @@ export const NAV = [
     items: [
       { label: 'Rules & preferences', icon: 'lucide-sliders-horizontal', route: 'Rules' },
       { label: 'Check & generate', icon: 'lucide-play', route: 'Generate', badge: 'generate' },
-      { label: 'Review & adjust', icon: 'lucide-grid-3x3', route: 'Review', badge: null },
       { label: 'Timetable checks', icon: 'lucide-check', route: 'Checks', badge: 'checks' },
       { label: 'What-if', icon: 'lucide-flask-conical', route: 'WhatIf' },
       { label: 'Change requests', icon: 'lucide-move', route: 'ChangeRequests', badge: 'requests' },
-      { label: 'Versions & approval', icon: 'lucide-layers', route: 'Versions', badge: 'versions' },
+      { label: 'Versions & review', icon: 'lucide-layers', route: 'Versions', badge: 'versions' },
       { label: 'Reports & exports', icon: 'lucide-file-text', route: 'Reports' },
     ],
   },

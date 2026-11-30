@@ -1,10 +1,10 @@
 <template>
-  <PageHead title="Versions & approval">
+  <PageHead title="Versions & review">
     <Button v-if="finalised && session.is_manager" icon-left="lucide-lock-open" label="Reopen plan" @click="actions.reopen()" />
     <Button v-if="session.is_manager" variant="solid" icon-left="lucide-play" label="Generate" :route="{ name: 'Generate', params: { plan: plan.name } }" />
   </PageHead>
   <div class="tt-page space-y-4">
-    <PageIntro title="Versions & approval" icon="lucide-layers" description="Every generated or imported timetable, its quality and where it is in the approval process." />
+    <PageIntro title="Versions & review" icon="lucide-layers" description="Every generated or imported timetable, its quality and where it is in approval. Open a version to review and adjust its timetable." />
     <div v-if="list.loading && !list.data" class="flex justify-center py-20"><Spinner class="size-6" /></div>
     <div v-else-if="!list.data?.length" class="rounded-xl border border-dashed border-outline-gray-3 p-12 text-center text-sm text-ink-gray-6">
       No versions yet. Generate a timetable, or import one with a workbook's Timetable sheet.

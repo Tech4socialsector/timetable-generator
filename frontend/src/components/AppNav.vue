@@ -46,14 +46,10 @@ const route = useRoute()
 const groups = computed(() => (plan ? NAV : HOME_NAV))
 const ov = computed(() => plan?.overview.data)
 
-// Review needs a version: the active one, else the newest finished run, else the version list.
-const reviewVersion = computed(() => ov.value?.plan?.active_version || ov.value?.versions?.find((v) => v.run_status === 'Completed')?.name)
-
 function to(item) {
   // app-level pages keep the plan's campus so Master Data opens on the right one
   if (item.app) return { name: item.route, query: item.route === 'MasterData' && ov.value?.plan?.campus ? { campus: ov.value.plan.campus } : {} }
   const params = { plan: plan.name }
-  if (item.route === 'Review') return reviewVersion.value ? { name: 'Review', params: { ...params, version: reviewVersion.value } } : { name: 'Versions', params }
   return { name: item.route, params }
 }
 
@@ -65,7 +61,8 @@ function onItem(item) {
 
 function isCurrent(item) {
   if (item.action) return false
-  return route.name === item.route
+  // a version's review grid belongs to Versions & review
+  return route.name === item.route || (item.route === 'Versions' && route.name === 'Review')
 }
 
 function badge(item) {

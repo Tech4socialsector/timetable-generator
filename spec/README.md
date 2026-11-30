@@ -1,0 +1,5 @@
+# Timetable app — specs and guides
+
+## Testing
+- [Trial cycle checklist](testing/trial-cycle-checklist.md) — one full cycle on a staging site, step by step
+  with expected results, to run before the app is used for real.
