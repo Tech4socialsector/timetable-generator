@@ -19,6 +19,7 @@ DEFAULT_SLOTS = [
 	("Evening", "18:45:00", "20:45:00", 0),
 ]
 
+PREFERENCE_KEYS = ["meeting", "faculty_rest", "faculty_free_day", "session_gap", "balance", "building", "layout"]
 WEIGHT_FIELDS = ["w_meeting", "w_faculty_rest", "w_faculty_free_day", "w_session_gap", "w_balance", "w_building", "w_layout"]
 
 # Fields holding absolute slot numbers (day x slots_per_day + slot) or day indices, remapped when the week changes.
@@ -44,16 +45,29 @@ class TTPlan(Document):
 				self.set(f, 100)
 			elif not 0 <= v <= 1000:
 				frappe.throw(_("{0} must be between 0 and 1000.").format(self.meta.get_label(f)))
+		self.validate_preferences_off()
 		if not 1 <= (self.time_limit or 0) <= 600:
 			frappe.throw(_("Time limit must be 1 to 600 minutes."))
 		if not 1 <= (self.num_workers or 0) <= 64:
 			frappe.throw(_("Solver threads must be 1 to 64."))
 
+	def validate_preferences_off(self):
+		"""Soft constraints the PO switched off for this cycle (keys of scheduler.WEIGHT_MAP)."""
+		off = [p.strip().lower() for p in split_list(self.preferences_off or "")]
+		bad = [p for p in off if p not in PREFERENCE_KEYS]
+		if bad:
+			frappe.throw(_("Unknown preference(s): {0}.").format(", ".join(bad)))
+		self.preferences_off = ",".join(k for k in PREFERENCE_KEYS if k in off)
+
 	def set_default_slots(self):
+		"""A new plan takes its campus's Time Slots from Master Data; the built-in day is the fallback."""
 		if self.slots:
 			return
-		for i, (label, start, end, regular) in enumerate(DEFAULT_SLOTS):
-			self.append("slots", {"slot_index": i, "label": label, "start_time": start, "end_time": end, "regular": regular})
+		rows = master_slots(self.campus) or [
+			{"label": label, "start_time": start, "end_time": end, "regular": regular} for label, start, end, regular in DEFAULT_SLOTS
+		]
+		for i, r in enumerate(rows):
+			self.append("slots", {**r, "slot_index": i})
 
 	def validate_week(self):
 		days = [d[:3].title() for d in split_list(self.teaching_days or "Mon,Tue,Wed,Thu,Fri,Sat")]
@@ -140,6 +154,19 @@ class TTPlan(Document):
 		frappe.db.set_value("TT Plan", self.name, "active_version", None, update_modified=False)
 		for dt in PLAN_DOCTYPES:
 			frappe.db.delete(dt, {"plan": self.name})
+
+
+def master_slots(campus: str | None) -> list[dict]:
+	"""The campus's Time Slots (Master Data) in day order, as plan slot rows."""
+	if not campus:
+		return []
+	rows = frappe.get_all(
+		"TT Time Slot", filters={"campus": campus}, fields=["label", "start_time", "end_time", "regular"], order_by="slot_index asc, start_time asc"
+	)
+	return [
+		{"label": r.label, "start_time": _clean_time(r.start_time, r.label), "end_time": _clean_time(r.end_time, r.label), "regular": 1 if r.regular else 0}
+		for r in rows
+	]
 
 
 def _clean_time(value, label: str):

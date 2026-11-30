@@ -44,6 +44,17 @@
           </div>
         </div>
       </div>
+      <p v-if="campusSlots.data?.slots?.length && !campusSlots.data.same && !slotsFromMaster" class="tt-notice">
+        <span class="ic lucide-database size-4 shrink-0" aria-hidden="true" />
+        <span class="flex-1">This plan's time slots differ from the {{ campusSlots.data.campus }} Time Slots in Master Data ({{ campusSlots.data.slots.length }} slots).</span>
+        <button v-if="canEdit" type="button" class="tt-btn sm" @click="useMasterSlots">Use Master Data slots</button>
+      </p>
+      <p v-else-if="campusSlots.data?.same" class="flex items-center gap-1.5 text-[13px] text-[var(--tt-muted)]">
+        <span class="lucide-database size-3.5" aria-hidden="true" /> Time slots match the {{ campusSlots.data.campus }} Time Slots in Master Data.
+      </p>
+      <p v-else-if="campusSlots.data && !campusSlots.data.slots.length && campusSlots.data.campus" class="text-[13px] text-[var(--tt-muted)]">
+        {{ campusSlots.data.campus }} has no Time Slots in Master Data yet; new plans use the built-in day until it does.
+      </p>
       <div class="overflow-x-auto rounded-xl border border-outline-gray-2 bg-surface-base">
         <table class="w-full text-sm">
           <thead class="bg-surface-gray-1 text-left text-ink-gray-6">
@@ -126,6 +137,19 @@ const campusOptions = computed(() => {
   return list.map((c) => ({ label: c, value: c }))
 })
 const saving = ref(false)
+const campusSlots = createResource({ url: 'timetable_app.api.master_data.get_campus_slots', method: 'GET', params: { plan: plan.name }, auto: true, onError: () => {} })
+const slotsFromMaster = ref(false)
+// Fill the table with the campus's Time Slots. Rows keep the ids of the current rows by position, so on Save the
+// server maps slot 1 to slot 1 and so on (stored slot choices follow); nothing is saved until Save.
+function useMasterSlots() {
+  const current = doc.value.slots
+  doc.value.slots = campusSlots.data.slots.map((s, i) => ({
+    ...(current[i]?.name ? { name: current[i].name } : { _key: `new-${++keySeq}` }),
+    label: s.label, start_time: toHHMM(s.start_time), end_time: toHHMM(s.end_time), regular: !!s.regular,
+  }))
+  slotsFromMaster.value = true
+  toast.info('Time slots filled from Master Data. Review them, then Save.')
+}
 const terms = useRecords('TT Term', ['term_id', 'start_date', 'end_date'], 'start_date asc')
 const progs = useRecords('TT Programme', ['program_id', 'program_name', 'school'], 'program_id asc')
 const termCols = [{ key: 'term_id', label: 'Term ID' }, { key: 'start_date', label: 'Starts' }, { key: 'end_date', label: 'Ends' }]
@@ -186,6 +210,8 @@ async function save() {
       },
     })
     toast.success('Saved')
+    slotsFromMaster.value = false
+    campusSlots.reload()
     await load()
     plan.reload()
   } finally {

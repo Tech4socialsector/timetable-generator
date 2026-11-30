@@ -346,7 +346,7 @@ def create_plan(plan_name: str, campus: str | None = None, academic_year: str | 
 		check_plan(copy_from)
 		src = frappe.get_doc("TT Plan", copy_from)
 		for f in ("lunch_slots", "time_limit", "num_workers", "cross_term_overlap", "w_meeting", "w_faculty_rest", "w_faculty_free_day",
-				  "w_session_gap", "w_balance", "w_building", "w_layout"):  # fmt: skip
+				  "w_session_gap", "w_balance", "w_building", "w_layout", "preferences_off"):  # fmt: skip
 			p.set(f, src.get(f))
 		for s in src.slots:
 			p.append("slots", {k: s.get(k) for k in ("slot_index", "label", "start_time", "end_time", "regular")})

@@ -60,7 +60,8 @@
       <form class="space-y-4" @submit.prevent="create">
         <TextInput v-model="form.plan_name" label="Plan name" placeholder="Bangalore January 2027" required />
         <div class="grid grid-cols-2 gap-3">
-          <Select v-if="campusOptions.length" v-model="form.campus" class="w-full" label="Campus" :options="campusOptions" />
+          <Select v-if="campusOptions.length" v-model="form.campus" class="w-full" label="Campus" :options="campusOptions"
+            :description="form.copy_from ? 'Time slots are copied from the plan you start from.' : 'Time slots come from this campus\'s Master Data.'" />
           <p v-else class="self-end text-[13px] text-[var(--tt-muted)]">No campus yet. Add one in <router-link :to="{ name: 'MasterData' }" class="text-[var(--tt-accent)] underline">Master Data</router-link> to link this plan to it.</p>
           <TextInput v-model="form.academic_year" label="Cycle" placeholder="January 2027" />
           <TextInput v-model="form.start_date" type="date" label="Cycle starts" />

@@ -171,3 +171,70 @@ class MasterData(unittest.TestCase):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			master_upload.preview(self.campus, url)
+
+
+class PlanSlotsFromMaster(unittest.TestCase):
+	"""New cycles take the campus's Time Slots; copies keep their source's slots; Term setup can switch."""
+
+	@classmethod
+	def setUpClass(cls):
+		cls._own_connection = _connect()
+		frappe.set_user("Administrator")
+
+	@classmethod
+	def tearDownClass(cls):
+		if cls._own_connection:
+			frappe.destroy()
+
+	def setUp(self):
+		self.campus = f"_TT Campus {frappe.generate_hash(length=6)}"
+		self.bare = f"_TT Campus {frappe.generate_hash(length=6)}"
+		for c in (self.campus, self.bare):
+			frappe.get_doc({"doctype": "TT Campus", "campus_name": c}).insert()
+		for i, (label, start, end, regular) in enumerate([("Morning", "09:00", "11:00", 1), ("Midday", "11:15", "13:15", 1), ("Late", "17:00", "19:00", 0)]):
+			frappe.get_doc({"doctype": "TT Time Slot", "campus": self.campus, "slot_index": i, "label": label,
+							"start_time": start, "end_time": end, "regular": regular}).insert()  # fmt: skip
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def _plan(self, campus, **kw):
+		from timetable_app.api import data_io
+
+		return data_io.create_plan(f"_TT Plan {frappe.generate_hash(length=6)}", campus=campus, **kw)
+
+	def _slots(self, plan):
+		return [(s.label, str(s.start_time), s.regular) for s in sorted(frappe.get_doc("TT Plan", plan).slots, key=lambda r: r.slot_index)]
+
+	def test_new_plan_takes_master_slots(self):
+		from timetable_app.api import master_data
+
+		plan = self._plan(self.campus)
+		self.assertEqual(self._slots(plan), [("Morning", "9:00:00", 1), ("Midday", "11:15:00", 1), ("Late", "17:00:00", 0)])
+		self.assertTrue(master_data.get_campus_slots(plan)["same"])
+
+	def test_fallbacks(self):
+		from timetable_app.api import master_data
+
+		self.assertEqual(len(self._slots(self._plan(self.bare))), 6)  # built-in day when the campus has no Time Slots
+		self.assertEqual(len(self._slots(self._plan(None))), 6)
+		source = self._plan(self.bare)
+		copy = self._plan(self.campus, copy_from=source)
+		self.assertEqual(len(self._slots(copy)), 6)  # a copy keeps its source's slots (copied data refers to them)
+		info = master_data.get_campus_slots(copy)
+		self.assertFalse(info["same"])
+		self.assertEqual(len(info["slots"]), 3)
+
+	def test_switching_to_master_slots_keeps_slot_choices(self):
+		from timetable_app.timetable_generator.doctype.tt_plan.tt_plan import master_slots
+
+		plan = self._plan(self.bare)  # 6 slots a day
+		frappe.db.set_value("TT Plan", plan, "campus", self.campus)
+		sec = frappe.get_doc({"doctype": "TT Section", "plan": plan, "course_code": "C1", "theory_durations": "1", "allowed_slots": "1,7"}).insert()
+		doc = frappe.get_doc("TT Plan", plan)
+		old = sorted(doc.slots, key=lambda r: r.slot_index)
+		# what Term setup sends after "Use Master Data slots": current row ids by position, master values
+		doc.set("slots", [{"name": old[i].name, "slot_index": i, "idx": i + 1, **s} for i, s in enumerate(master_slots(self.campus))])
+		doc.save()
+		self.assertEqual(len(doc.slots), 3)
+		self.assertEqual(frappe.db.get_value("TT Section", sec.name, "allowed_slots"), "1,4")  # Tue slot 1 was 7, now 3 + 1

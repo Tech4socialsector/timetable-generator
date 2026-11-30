@@ -5,7 +5,7 @@
   </PageHead>
   <div class="tt-page">
     <PageIntro title="Course list" icon="lucide-book-open" description="Every section to schedule: course, category, faculty, cohorts and the sessions it needs each week. Click a row to edit." />
-    <DataTable table-key="sections" :columns="columns" :rows="rows" :loading="list.list.loading"
+    <DataTable table-key="course-plan" essential-default :columns="columns" :rows="rows" :loading="list.list.loading"
       :search-keys="['course_code', 'course_name', 'faculty_ids', 'required_cohorts', 'optional_cohorts', 'category', 'school', 'remarks']"
       search-placeholder="Search Course ID, title, faculty, cohort, school" :filters="filters" @row-click="edit">
       <template #cell-category="{ value }"><CategoryChip v-if="value" :id="value" /></template>
@@ -42,7 +42,8 @@ const F = ['course_code', 'section_number', 'course_name', 'category', 'faculty_
 const list = useRecords('TT Section', F, 'course_code asc, section_number asc')
 const rows = computed(() => list.data || [])
 const opt = computed(() => plan.options.data || {})
-// All columns of the workbook's Course_Plan sheet, in the same order. The first four stay pinned.
+// Course_Plan columns (APU workflow): the first four are always shown and pinned; Faculty, Theory, Lab and Seats are
+// shown by default and can be hidden; every other column is listed A–Z for the viewer to add.
 const columns = [
   { key: 'course_code', label: 'Course ID', width: 7.5, sticky: true, class: 'font-medium text-ink-gray-9' },
   { key: 'section_number', label: 'Sec', width: 4.5, sticky: true, align: 'right' },
@@ -52,22 +53,24 @@ const columns = [
   { key: 'theory_durations', label: 'Theory', width: 5.5, essential: true },
   { key: 'lab_durations', label: 'Lab', width: 4.5, essential: true },
   { key: 'required_room_capacity', label: 'Seats', width: 5, align: 'right', essential: true, format: (r) => r.required_room_capacity || '' },
-  { key: 'preferred_theory_layouts', label: 'Theory layouts', width: 10, type: 'chips' },
-  { key: 'preferred_theory_buildings', label: 'Theory buildings', width: 10, type: 'chips' },
-  { key: 'required_lab_type', label: 'Lab type', width: 8 },
-  { key: 'required_cohorts', label: 'Cohorts', width: 12, type: 'chips', essential: true },
-  { key: 'allowed_slots', label: 'Allowed slots', width: 8, type: 'slots', slotTitle },
-  { key: 'program_ids', label: 'Programmes', width: 9, type: 'chips', essential: true },
-  { key: 'term_id', label: 'Term', width: 12, essential: true },
-  { key: 'start_date', label: 'Start date', width: 7.5, type: 'date' },
-  { key: 'end_date', label: 'End date', width: 7.5, type: 'date' },
-  { key: 'preferred_lab_buildings', label: 'Lab buildings', width: 9, type: 'chips' },
-  { key: 'preferred_lab_layouts', label: 'Lab layouts', width: 9, type: 'chips' },
-  { key: 'optional_cohorts', label: 'Optional cohorts', width: 11, type: 'chips' },
-  { key: 'school', label: 'School', width: 6.5 },
-  { key: 'remarks', label: 'Remarks', width: 14 },
-  { key: 'credits', label: 'Credits', width: 5, align: 'right', format: (r) => r.credits || '' },
-  { key: 'group_name', label: 'Group', width: 7 },
+  ...[
+    { key: 'preferred_theory_layouts', label: 'Theory layouts', width: 10, type: 'chips' },
+    { key: 'preferred_theory_buildings', label: 'Theory buildings', width: 10, type: 'chips' },
+    { key: 'required_lab_type', label: 'Lab type', width: 8 },
+    { key: 'required_cohorts', label: 'Cohorts', width: 12, type: 'chips' },
+    { key: 'allowed_slots', label: 'Allowed slots', width: 8, type: 'slots', slotTitle },
+    { key: 'program_ids', label: 'Programmes', width: 9, type: 'chips' },
+    { key: 'term_id', label: 'Term', width: 12 },
+    { key: 'start_date', label: 'Start date', width: 7.5, type: 'date' },
+    { key: 'end_date', label: 'End date', width: 7.5, type: 'date' },
+    { key: 'preferred_lab_buildings', label: 'Lab buildings', width: 9, type: 'chips' },
+    { key: 'preferred_lab_layouts', label: 'Lab layouts', width: 9, type: 'chips' },
+    { key: 'optional_cohorts', label: 'Optional cohorts', width: 11, type: 'chips' },
+    { key: 'school', label: 'School', width: 6.5 },
+    { key: 'remarks', label: 'Remarks', width: 14 },
+    { key: 'credits', label: 'Credits', width: 5, align: 'right', format: (r) => r.credits || '' },
+    { key: 'group_name', label: 'Group', width: 7 },
+  ].sort((a, b) => a.label.localeCompare(b.label)),
 ]
 const uniq = (k) => [...new Set(rows.value.flatMap((r) => splitList(r[k])))].sort()
 const filters = computed(() => [

@@ -37,6 +37,14 @@ def check_version(version: str, ptype: str = "read") -> dict:
 	return row
 
 
+def course_plan_faculty(plan: str) -> set[str]:
+	"""Faculty ids (lower case) named on the plan's Course_Plan rows: the faculty shown for the cycle."""
+	ids: set[str] = set()
+	for value in frappe.get_all("TT Section", filters={"plan": plan}, pluck="faculty_ids", limit_page_length=0):
+		ids.update(f.lower() for f in split_list(value or ""))
+	return ids
+
+
 def is_manager() -> bool:
 	roles = set(frappe.get_roles())
 	return bool(roles & {"Timetable Manager", "System Manager"})

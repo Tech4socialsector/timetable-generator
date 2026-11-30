@@ -18,18 +18,22 @@
       <div class="flex flex-wrap items-center gap-3">
         <div>
           <h2 class="font-medium text-ink-gray-8">Preferences <span class="font-normal text-ink-gray-5">(soft constraints)</span></h2>
-          <p class="text-sm text-ink-gray-5">How hard the solver tries to honour each preference. 100 is the standard weight; 0 ignores it.</p>
+          <p class="text-sm text-ink-gray-5">Switch off the preferences this cycle should ignore. For the rest, the weight sets how hard the solver tries: 100 is standard.</p>
         </div>
         <TabButtons class="ml-auto" :model-value="preset" :options="Object.entries(PRESETS).map(([value, p]) => ({ label: p.label, value }))" @update:model-value="applyPreset" />
       </div>
       <div class="divide-y divide-outline-gray-1 rounded-xl border border-outline-gray-2 bg-surface-base">
-        <div v-for="r in RULES" :key="r.field" class="grid items-center gap-3 p-4 sm:grid-cols-[1fr_16rem_3.5rem]">
-          <div>
+        <div v-for="r in RULES" :key="r.field" class="grid items-center gap-3 p-4 sm:grid-cols-[2.75rem_1fr_16rem_3.5rem]" :class="{ 'bg-[var(--tt-surface-2)]': off.has(r.key) }">
+          <Switch :model-value="!off.has(r.key)" :disabled="!canEdit" :aria-label="`Apply ${r.label}`" @update:model-value="(on) => toggle(r.key, on)" />
+          <div :class="{ 'opacity-60': off.has(r.key) }">
             <div class="text-sm font-medium text-ink-gray-8">{{ r.label }}</div>
             <div class="text-xs text-ink-gray-5">{{ r.help }}</div>
           </div>
-          <Slider :model-value="[form[r.field]]" :min="0" :max="300" :step="10" :disabled="!canEdit" @update:model-value="(v) => (form[r.field] = v[0])" />
-          <div class="text-right text-sm tabular-nums" :class="form[r.field] === 100 ? 'text-ink-gray-5' : 'font-medium text-ink-gray-9'">{{ form[r.field] }}</div>
+          <Slider :model-value="[form[r.field]]" :min="0" :max="300" :step="10" :disabled="!canEdit || off.has(r.key)" @update:model-value="(v) => (form[r.field] = v[0])" />
+          <div class="text-right text-sm tabular-nums">
+            <span v-if="off.has(r.key)" class="tt-pill">Off</span>
+            <span v-else :class="form[r.field] === 100 ? 'text-ink-gray-5' : 'font-medium text-ink-gray-9'">{{ form[r.field] }}</span>
+          </div>
         </div>
       </div>
     </section>
@@ -62,13 +66,13 @@ const HARD = [
   'Only regular slots unless a section or category allows others',
 ]
 const RULES = [
-  { field: 'w_meeting', label: 'Keep meeting slots free', help: 'Avoid classes in programme meeting slots (highest priority).' },
-  { field: 'w_faculty_rest', label: 'Faculty rest', help: 'No back-to-back classes for a faculty member.' },
-  { field: 'w_faculty_free_day', label: 'Faculty free day', help: 'At least one day per week without classes or meetings.' },
-  { field: 'w_session_gap', label: 'Gap between sessions', help: 'Sessions of a section more than a day apart (Mon–Wed, Tue–Thu).' },
-  { field: 'w_balance', label: 'Balanced week', help: 'Avoid days without classes for a cohort.' },
-  { field: 'w_building', label: 'Preferred building', help: 'Use the section’s preferred building.' },
-  { field: 'w_layout', label: 'Preferred room layout', help: 'Use a room with the requested layout.' },
+  { key: 'meeting', field: 'w_meeting', label: 'Keep meeting slots free', help: 'Avoid classes in programme meeting slots (highest priority).' },
+  { key: 'faculty_rest', field: 'w_faculty_rest', label: 'Faculty rest', help: 'No back-to-back classes for a faculty member.' },
+  { key: 'faculty_free_day', field: 'w_faculty_free_day', label: 'Faculty free day', help: 'At least one day per week without classes or meetings.' },
+  { key: 'session_gap', field: 'w_session_gap', label: 'Gap between sessions', help: 'Sessions of a section more than a day apart (Mon–Wed, Tue–Thu).' },
+  { key: 'balance', field: 'w_balance', label: 'Balanced week', help: 'Avoid days without classes for a cohort.' },
+  { key: 'building', field: 'w_building', label: 'Preferred building', help: 'Use the section’s preferred building.' },
+  { key: 'layout', field: 'w_layout', label: 'Preferred room layout', help: 'Use a room with the requested layout.' },
 ]
 const PRESETS = {
   balanced: { label: 'Standard', w: { w_meeting: 100, w_faculty_rest: 100, w_faculty_free_day: 100, w_session_gap: 100, w_balance: 100, w_building: 100, w_layout: 100 } },
@@ -77,6 +81,13 @@ const PRESETS = {
 }
 const form = ref(null)
 const saving = ref(false)
+// preferences switched off for this cycle; their weights are kept for when they are switched back on
+const off = ref(new Set())
+function toggle(key, on) {
+  const s = new Set(off.value)
+  on ? s.delete(key) : s.add(key)
+  off.value = s
+}
 const preset = computed(() => {
   if (!form.value) return null
   return Object.keys(PRESETS).find((k) => Object.entries(PRESETS[k].w).every(([f, v]) => form.value[f] === v)) || null
@@ -86,13 +97,14 @@ function applyPreset(k) {
 }
 async function load() {
   const d = await call('frappe.client.get', { doctype: 'TT Plan', name: plan.name })
+  off.value = new Set((d.preferences_off || '').split(',').map((x) => x.trim()).filter(Boolean))
   form.value = Object.fromEntries([...RULES.map((r) => [r.field, d[r.field] ?? 100]), ['time_limit', d.time_limit], ['num_workers', d.num_workers], ['cross_term_overlap', !!d.cross_term_overlap]])
 }
 load()
 async function save() {
   saving.value = true
   try {
-    await api('frappe.client.set_value', { doctype: 'TT Plan', name: plan.name, fieldname: { ...form.value, cross_term_overlap: form.value.cross_term_overlap ? 1 : 0 } })
+    await api('frappe.client.set_value', { doctype: 'TT Plan', name: plan.name, fieldname: { ...form.value, cross_term_overlap: form.value.cross_term_overlap ? 1 : 0, preferences_off: RULES.filter((r) => off.value.has(r.key)).map((r) => r.key).join(',') } })
     toast.success('Rules saved')
     plan.reload()
   } finally {

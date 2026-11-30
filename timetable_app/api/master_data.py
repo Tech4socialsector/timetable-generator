@@ -43,6 +43,22 @@ def get_summary(campus: str | None = None) -> dict:
 	}
 
 
+@frappe.whitelist(methods=["GET"])
+def get_campus_slots(plan: str) -> dict:
+	"""The plan campus's Time Slots, and whether the plan's day already matches them (Term setup)."""
+	from timetable_app.api.common import check_plan
+	from timetable_app.timetable_generator.doctype.tt_plan.tt_plan import _clean_time, master_slots
+
+	check_plan(plan)
+	doc = frappe.get_doc("TT Plan", plan)
+	slots = master_slots(doc.campus)
+	mine = [
+		{"label": s.label, "start_time": _clean_time(s.start_time, s.label), "end_time": _clean_time(s.end_time, s.label), "regular": 1 if s.regular else 0}
+		for s in sorted(doc.slots, key=lambda r: r.slot_index)
+	]
+	return {"campus": doc.campus, "slots": slots, "same": bool(slots) and slots == mine}
+
+
 @frappe.whitelist(methods=["POST"])
 def copy_from_plan(plan: str, campus: str) -> dict:
 	"""Fill the campus master lists from a plan's data. Records that already exist are left as they are."""

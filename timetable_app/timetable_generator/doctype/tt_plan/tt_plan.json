@@ -29,6 +29,7 @@
   "w_balance",
   "w_building",
   "w_layout",
+  "preferences_off",
   "solver_section",
   "time_limit",
   "num_workers",
@@ -203,42 +204,49 @@
    "label": "Preferred room layout"
   },
   {
+   "fieldname": "preferences_off",
+   "fieldtype": "Small Text",
+   "label": "Preferences switched off",
+   "description": "Comma-separated: meeting, faculty_rest, faculty_free_day, session_gap, balance, building, layout. These preferences are ignored when generating; their weights are kept.",
+   "idx": 23
+  },
+  {
    "fieldname": "solver_section",
    "fieldtype": "Section Break",
-   "idx": 23,
+   "idx": 24,
    "label": "Solver"
   },
   {
    "default": "30",
    "fieldname": "time_limit",
    "fieldtype": "Int",
-   "idx": 24,
+   "idx": 25,
    "label": "Time limit (minutes)"
   },
   {
    "default": "8",
    "fieldname": "num_workers",
    "fieldtype": "Int",
-   "idx": 25,
+   "idx": 26,
    "label": "Solver threads"
   },
   {
    "fieldname": "col3",
    "fieldtype": "Column Break",
-   "idx": 26,
+   "idx": 27,
    "label": "Col3"
   },
   {
    "default": "1",
    "fieldname": "cross_term_overlap",
    "fieldtype": "Check",
-   "idx": 27,
+   "idx": 28,
    "label": "Prevent double booking across overlapping terms"
   },
   {
    "fieldname": "active_version",
    "fieldtype": "Link",
-   "idx": 28,
+   "idx": 29,
    "label": "Approved version",
    "options": "TT Version",
    "read_only": 1
@@ -247,20 +255,20 @@
    "collapsible": 1,
    "fieldname": "readiness_section",
    "fieldtype": "Section Break",
-   "idx": 29,
+   "idx": 30,
    "label": "Readiness"
   },
   {
    "fieldname": "readiness_checked_on",
    "fieldtype": "Datetime",
-   "idx": 30,
+   "idx": 31,
    "label": "Last checked",
    "read_only": 1
   },
   {
    "fieldname": "readiness",
    "fieldtype": "Long Text",
-   "idx": 31,
+   "idx": 32,
    "label": "Readiness result (JSON)",
    "read_only": 1
   },
@@ -268,7 +276,7 @@
    "fieldname": "verification_section",
    "fieldtype": "Section Break",
    "label": "Verification and freeze",
-   "idx": 32
+   "idx": 33
   },
   {
    "fieldname": "require_verification",
@@ -276,7 +284,7 @@
    "label": "Changes need verification",
    "default": "0",
    "description": "Turn on after the initial bulk upload. A change by a PO then waits for a PC of the same school to verify it, and vice versa.",
-   "idx": 33
+   "idx": 34
   },
   {
    "fieldname": "frozen",
@@ -284,7 +292,7 @@
    "label": "Frozen",
    "read_only": 1,
    "description": "The cycle's data is locked. Unfreeze from Changes to verify.",
-   "idx": 34
+   "idx": 35
   },
   {
    "fieldname": "frozen_by",
@@ -293,7 +301,7 @@
    "label": "Frozen by",
    "read_only": 1,
    "depends_on": "frozen",
-   "idx": 35
+   "idx": 36
   },
   {
    "fieldname": "frozen_on",
@@ -301,12 +309,12 @@
    "label": "Frozen on",
    "read_only": 1,
    "depends_on": "frozen",
-   "idx": 36
+   "idx": 37
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-30 17:00:00.000000",
+ "modified": "2026-11-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Plan",

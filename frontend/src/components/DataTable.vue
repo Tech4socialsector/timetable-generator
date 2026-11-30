@@ -21,14 +21,17 @@
             <div class="w-72 rounded-lg border border-outline-gray-2 bg-surface-base p-2 text-sm" style="box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14)">
               <div class="flex gap-1 border-b border-outline-gray-1 pb-2">
                 <Button size="sm" label="All (Excel view)" @click="setAll(true)" />
-                <Button v-if="hasEssential" size="sm" label="Essential" @click="setEssential" />
+                <Button v-if="hasEssential" size="sm" :label="essentialDefault ? 'Default columns' : 'Essential'" @click="setEssential" />
               </div>
               <div class="tt-scroll max-h-80 overflow-y-auto py-1">
-                <label v-for="c in columns" :key="c.key" class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-surface-gray-2" :class="c.sticky ? 'opacity-60' : ''">
-                  <input type="checkbox" class="rounded border-outline-gray-3" :checked="isVisible(c)" :disabled="c.sticky" @change="toggle(c)" />
-                  <span class="flex-1 truncate text-ink-gray-8">{{ c.label }}</span>
-                  <span v-if="c.sticky" class="lucide-pin size-3 text-ink-gray-5" />
-                </label>
+                <template v-for="g in chooserGroups" :key="g.label">
+                  <div v-if="g.label" class="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-gray-5">{{ g.label }}</div>
+                  <label v-for="c in g.columns" :key="c.key" class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-surface-gray-2" :class="c.sticky ? 'opacity-60' : ''">
+                    <input type="checkbox" class="rounded border-outline-gray-3" :checked="isVisible(c)" :disabled="c.sticky" @change="toggle(c)" />
+                    <span class="flex-1 truncate text-ink-gray-8">{{ c.label }}</span>
+                    <span v-if="c.sticky" class="lucide-pin size-3 text-ink-gray-5" />
+                  </label>
+                </template>
               </div>
               <div class="flex justify-end border-t border-outline-gray-1 pt-2"><Button size="sm" variant="solid" label="Done" @click="close" /></div>
             </div>
@@ -107,6 +110,9 @@ const props = defineProps({
   searchPlaceholder: { type: String, default: 'Search' },
   filters: { type: Array, default: () => [] }, // [{key, label, options, match?(row, value)}]
   tableKey: { type: String, default: '' }, // remembers column choice per table
+  // Show only pinned + essential columns until the viewer picks others; the picker groups them
+  // as Always shown / Shown by default / More columns (A–Z) (Course list, APU workflow).
+  essentialDefault: Boolean,
   maxHeight: { type: String, default: 'calc(100vh - 260px)' },
 })
 const emit = defineEmits(['row-click'])
@@ -117,7 +123,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* private mode */ } },
 }
 const colKey = computed(() => (props.tableKey ? `tt-cols:${props.tableKey}` : null))
-const hidden = ref(new Set((colKey.value && store.get(colKey.value)) || []))
+const stored = colKey.value && store.get(colKey.value)
+const hidden = ref(new Set(stored || (props.essentialDefault ? props.columns.filter((c) => !c.sticky && !c.essential).map((c) => c.key) : [])))
 const dense = ref(!!store.get('tt-dense'))
 const setDense = (v) => { dense.value = v; store.set('tt-dense', v) }
 const persist = () => colKey.value && store.set(colKey.value, [...hidden.value])
@@ -126,6 +133,15 @@ const hideable = computed(() => props.columns.filter((c) => !c.sticky))
 const hasEssential = computed(() => props.columns.some((c) => c.essential))
 const isVisible = (c) => c.sticky || !hidden.value.has(c.key)
 const visibleColumns = computed(() => props.columns.filter(isVisible))
+const chooserGroups = computed(() => {
+  if (!props.essentialDefault) return [{ label: '', columns: props.columns }]
+  const byLabel = (a, b) => a.label.localeCompare(b.label)
+  return [
+    { label: 'Always shown', columns: props.columns.filter((c) => c.sticky) },
+    { label: 'Shown by default', columns: props.columns.filter((c) => !c.sticky && c.essential) },
+    { label: 'More columns (A–Z)', columns: props.columns.filter((c) => !c.sticky && !c.essential).sort(byLabel) },
+  ].filter((g) => g.columns.length)
+})
 function toggle(c) {
   const s = new Set(hidden.value)
   s.has(c.key) ? s.delete(c.key) : s.add(c.key)

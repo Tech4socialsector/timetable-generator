@@ -36,7 +36,7 @@
         <router-link class="tt-tile" :to="to('Sections')"><span>Course sections</span><b>{{ ov.counts['TT Section'] }}</b><small>{{ d.cohorts }} cohorts</small></router-link>
         <router-link class="tt-tile" :to="to('Sections')"><span>Sessions per week</span><b>{{ d.sessions }}</b><small>{{ d.slots_per_day }} slots a day</small></router-link>
         <router-link class="tt-tile" :to="to('Faculty')">
-          <span>Faculty</span><b>{{ ov.counts['TT Faculty'] }}</b>
+          <span>Faculty in Course Plan</span><b>{{ ov.badges?.faculty_in_course_plan ?? ov.counts['TT Faculty'] }}</b>
           <small :class="{ warn: noAvail }">{{ noAvail ? `${noAvail} without availability` : 'All availability entered' }}</small>
         </router-link>
         <router-link class="tt-tile" :to="to('Rooms')"><span>Rooms &amp; labs</span><b>{{ ov.counts['TT Room'] }}</b><small>{{ d.labs }} labs · {{ d.seats.toLocaleString('en-IN') }} seats</small></router-link>

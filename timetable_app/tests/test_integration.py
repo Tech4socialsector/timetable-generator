@@ -169,7 +169,7 @@ class TimetableIntegration(unittest.TestCase):
 
 		self._import()
 		ov = session.get_overview(self.plan)
-		self.assertEqual(set(ov["badges"]), {"faculty_no_availability", "submitted", "hard_issues", "changes_pending"})
+		self.assertEqual(set(ov["badges"]), {"faculty_no_availability", "faculty_in_course_plan", "submitted", "hard_issues", "changes_pending"})
 		self.assertEqual(ov["badges"]["submitted"], 0)
 		self.assertEqual(session.search(self.plan, "M"), [])  # too short
 		hits = session.search(self.plan, "MA101")
@@ -181,6 +181,38 @@ class TimetableIntegration(unittest.TestCase):
 				session.search(self.plan, "MA101")
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_preferences_switched_off(self):
+		import json
+
+		p = frappe.get_doc("TT Plan", self.plan)
+		p.preferences_off = "layout, Faculty_Rest"
+		p.save()
+		self.assertEqual(p.preferences_off, "faculty_rest,layout")  # known keys, in rule order
+		self.assertEqual(p.w_faculty_rest, 100)  # the weight is kept for when it is switched back on
+		p.preferences_off = "faculty_rest,nonsense"
+		self.assertRaises(frappe.ValidationError, p.save)
+		frappe.db.set_value("TT Plan", self.plan, "preferences_off", "faculty_rest,meeting")
+		v = frappe.get_doc("TT Version", self._generate())
+		cfg = json.loads(v.weights)
+		self.assertEqual((cfg["faculty_rest"], cfg["meeting"], cfg["balance"]), (0, 0, 100))
+		self.assertEqual(cfg["preferences_off"], ["faculty_rest", "meeting"])
+		rules = {x["rule"] for x in json.loads(v.violations or "[]")}
+		self.assertFalse(rules & {"faculty_rest", "meeting"})
+
+	def test_faculty_shown_only_from_course_plan(self):
+		from timetable_app.api import session
+		from timetable_app.api.common import course_plan_faculty
+
+		self._import()
+		on_courses = course_plan_faculty(self.plan)
+		self.assertTrue(on_courses)
+		frappe.get_doc({"doctype": "TT Faculty", "plan": self.plan, "faculty_id": "idle.person@example.edu", "faculty_name": "Idle Person"}).insert()
+		self.assertNotIn("idle.person@example.edu", course_plan_faculty(self.plan))
+		badges = session.get_overview(self.plan)["badges"]
+		self.assertEqual(badges["faculty_in_course_plan"], len(on_courses))
+		self.assertEqual(badges["faculty_no_availability"], 0)  # the idle person has no availability but is not counted
+		self.assertFalse([h for h in session.search(self.plan, "Idle Person") if h["kind"] == "Faculty"])
 
 	def test_dashboard(self):
 		from timetable_app.api import session

@@ -3,9 +3,21 @@
     <Button v-if="canEdit" variant="solid" icon-left="lucide-plus" label="New faculty" @click="edit(null)" />
   </PageHead>
   <div class="tt-page">
-    <PageIntro title="Faculty availability" icon="lucide-users" description="When each faculty member can teach, and how their teaching load compares with the slots they are free." />
-    <DataTable table-key="faculty" :columns="columns" :rows="rows" :loading="list.list.loading" :search-keys="['faculty_id', 'faculty_name', 'program_ids', 'remarks']"
+    <PageIntro title="Faculty availability" icon="lucide-users" description="Faculty named in this cycle's Course Plan: when each can teach, and how their teaching load compares with the slots they are free." />
+    <p v-if="notInPlan.length" class="tt-notice mb-4">
+      <span class="ic lucide-eye-off size-4 shrink-0" aria-hidden="true" />
+      <span class="flex-1">
+        <template v-if="!showAll">{{ notInPlan.length }} faculty in this cycle aren't on any course in the Course Plan, so they are hidden.</template>
+        <template v-else>Showing {{ notInPlan.length }} faculty who aren't on any course in the Course Plan (marked “Not in Course Plan”).</template>
+      </span>
+      <button type="button" class="tt-btn sm" @click="showAll = !showAll">{{ showAll ? 'Hide them' : 'Show them' }}</button>
+    </p>
+    <DataTable table-key="faculty" :columns="columns" :rows="rows" :loading="list.list.loading || sections.list.loading" :search-keys="['faculty_id', 'faculty_name', 'program_ids', 'remarks']"
       search-placeholder="Search name, email, programme" :filters="filters" @row-click="edit">
+      <template #cell-faculty_name="{ row, value }">
+        <span class="font-medium">{{ value || row.faculty_id }}</span>
+        <span v-if="!inPlan.has(row.faculty_id)" class="tt-pill warn ml-1.5 !text-[11px]">Not in Course Plan</span>
+      </template>
       <template #cell-load="{ row }">
         <span class="inline-flex items-center gap-1.5" :title="`${load(row)} teaching slots of ${available(row)} free`">
           <span class="h-1.5 w-12 overflow-hidden rounded-full bg-surface-gray-3"><i class="block h-full rounded-full" :class="load(row) > available(row) ? 'bg-red-500' : 'bg-[var(--tt-brand)]'" :style="{ width: `${Math.min(100, available(row) ? (100 * load(row)) / available(row) : load(row) ? 100 : 0)}%` }" /></span>
@@ -21,7 +33,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, createListResource } from 'frappe-ui'
+import { Button, createListResource, toast } from 'frappe-ui'
 import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
@@ -49,7 +61,11 @@ const loadMap = computed(() => {
 })
 const load = (r) => loadMap.value[r.faculty_id] || 0
 const available = (r) => countAvailable(r, week.value.days, week.value.slots_per_day)
-const rows = computed(() => list.data || [])
+// Only faculty named on the Course Plan are shown (APU workflow); the rest can be shown to tidy them up.
+const inPlan = computed(() => new Set(Object.keys(loadMap.value)))
+const notInPlan = computed(() => (sections.data ? (list.data || []).filter((r) => !inPlan.value.has(r.faculty_id)) : []))
+const showAll = ref(false)
+const rows = computed(() => (!sections.data ? [] : showAll.value ? list.data || [] : (list.data || []).filter((r) => inPlan.value.has(r.faculty_id))))
 // All columns of the workbook's Faculty sheet, in the same order, plus the teaching load.
 const columns = computed(() => [
   { key: 'faculty_name', label: 'Name', width: 13, sticky: true, class: 'font-medium text-ink-gray-9' },
@@ -79,8 +95,10 @@ function edit(row) {
   current.value = row
   open.value = true
 }
-function saved() {
+function saved(doc) {
   list.reload()
   plan.reload()
+  if (doc?.faculty_id && !inPlan.value.has(doc.faculty_id.toLowerCase()) && !showAll.value)
+    toast.info('Saved. They appear here once a course in the Course Plan names them.')
 }
 </script>

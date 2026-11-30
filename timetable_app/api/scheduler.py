@@ -24,7 +24,7 @@ from timetable_app.api.master_checks import validate_rows
 from timetable_app.engine import runner
 from timetable_app.engine.checks import check_entries
 from timetable_app.engine.preflight import run_preflight
-from timetable_app.engine.scenario_builder import ScenarioBuilder
+from timetable_app.engine.scenario_builder import ScenarioBuilder, split_list
 from timetable_app.timetable_generator.utils import plan_week
 
 PROGRESS_EVENT = "tt_progress"
@@ -122,7 +122,9 @@ def generate(plan: str, label: str | None = None, time_limit: int | None = None,
 		if hv.plan != plan:
 			frappe.throw(_("The starting version belongs to another plan."))
 
-	weights = {k: cint(p.get(f)) for k, f in WEIGHT_MAP.items()}
+	# switched-off preferences run with weight 0; the version records which were off
+	off = set(split_list(p.get("preferences_off") or ""))
+	weights = {k: 0 if k in off else cint(p.get(f)) for k, f in WEIGHT_MAP.items()}
 	v = frappe.get_doc(
 		{
 			"doctype": "TT Version",
@@ -134,7 +136,7 @@ def generate(plan: str, label: str | None = None, time_limit: int | None = None,
 			"time_limit": minutes * 60,
 			"seed": cint(seed) or None,
 			"hint_from": hint_from or None,
-			"weights": json.dumps({**weights, "cross_term_overlap": cint(p.cross_term_overlap), "num_workers": cint(p.num_workers) or 8}),
+			"weights": json.dumps({**weights, "preferences_off": sorted(off), "cross_term_overlap": cint(p.cross_term_overlap), "num_workers": cint(p.num_workers) or 8}),
 			"notes": notes,
 			"progress": json.dumps({"stage": "queued"}),
 		}
@@ -215,6 +217,8 @@ def run_version(version: str):
 				"MODEL_INVALID": "The scheduling model is invalid.",
 				"CANCELLED": "Cancelled.",
 			}.get(res.status, "No timetable was found within the time limit. Try a longer time limit or start from an earlier version.")
+		# a preference with weight 0 (switched off or set to 0) is not reported as missed
+		violations = [x for x in res.violations if not (x.get("rule") in WEIGHT_MAP and not weights.get(x["rule"]))]
 		frappe.db.set_value(
 			"TT Version",
 			version,
@@ -225,8 +229,8 @@ def run_version(version: str):
 				"solutions_found": res.solutions_found,
 				"wall_time": res.wall_time,
 				"seed": res.seed,
-				"violations": json.dumps(res.violations),
-				"soft_issues": len(res.violations),
+				"violations": json.dumps(violations),
+				"soft_issues": len(violations),
 				"stats": json.dumps(res.stats),
 				"hint": json.dumps(res.hint) if res.hint else None,
 				"log": log,

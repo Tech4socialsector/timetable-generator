@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import frappe
 
-from timetable_app.api.common import check_plan, is_manager, loads, split_list, week_payload
+from timetable_app.api.common import check_plan, course_plan_faculty, is_manager, loads, split_list, week_payload
 from timetable_app.api.review import _hhmm
 from timetable_app.school_scope import school_access
 from timetable_app.timetable_generator.doctype.tt_settings.tt_settings import get_appearance
@@ -117,10 +117,16 @@ def get_overview(plan: str) -> dict:
 def _nav_badges(plan: str, active_version: str | None, versions: list) -> dict:
 	"""Counts shown next to the side-menu links."""
 	day_fields = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-	faculty = frappe.get_list("TT Faculty", filters={"plan": plan}, fields=list(day_fields), limit_page_length=0)
+	# only faculty on the Course Plan are shown for the cycle (APU workflow: Faculty Availability screen)
+	in_plan = course_plan_faculty(plan)
+	faculty = [
+		f for f in frappe.get_list("TT Faculty", filters={"plan": plan}, fields=["faculty_id", *day_fields], limit_page_length=0)
+		if (f.faculty_id or "").lower() in in_plan
+	]
 	checked = active_version or next((v.name for v in versions if v.run_status == "Completed"), None)
 	return {
 		"faculty_no_availability": sum(1 for f in faculty if not any((f.get(d) or "").strip() for d in day_fields)),
+		"faculty_in_course_plan": len(faculty),
 		"submitted": frappe.db.count("TT Version", {"plan": plan, "approval_status": "Submitted"}),
 		"hard_issues": (frappe.db.get_value("TT Version", checked, "hard_issues") or 0) if checked else 0,
 		"changes_pending": frappe.db.count("TT Change", {"plan": plan, "status": "Pending"}),
@@ -202,6 +208,7 @@ def search(plan: str, q: str) -> list[dict]:
 		return []
 	like = f"%{q}%"
 	out = []
+	in_plan = course_plan_faculty(plan)
 	for s in frappe.get_list(
 		"TT Section",
 		filters={"plan": plan},
@@ -215,8 +222,10 @@ def search(plan: str, q: str) -> list[dict]:
 		filters={"plan": plan},
 		or_filters={"faculty_name": ["like", like], "faculty_id": ["like", like]},
 		fields=["faculty_id", "faculty_name"],
-		limit_page_length=SEARCH_LIMIT,
+		limit_page_length=SEARCH_LIMIT * 3,
 	):
+		if (f.faculty_id or "").lower() not in in_plan or sum(1 for o in out if o["kind"] == "Faculty") >= SEARCH_LIMIT:
+			continue  # not on the Course Plan, so not shown on the Faculty page either
 		out.append({"kind": "Faculty", "label": f.faculty_name or f.faculty_id, "route": "Faculty", "q": f.faculty_id})
 	for r in frappe.get_list(
 		"TT Room",
