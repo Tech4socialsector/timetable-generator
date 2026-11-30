@@ -9,7 +9,7 @@ import { splitList } from '@/utils/timetable'
 //   table lets them write. The server enforces this (school_scope.py); here it only decides what to show.
 export function useEditing(doctype = null) {
   const plan = usePlan()
-  const open = computed(() => plan.overview.data?.plan?.status !== 'Finalised')
+  const open = computed(() => plan.overview.data?.plan?.status !== 'Finalised' && !plan.overview.data?.plan?.frozen)
   const access = computed(() => session.school_access || null)
   const mine = computed(() => new Set(access.value?.edit || []))
   const canEdit = computed(() => open.value && (session.is_manager || (!!doctype && !!access.value && mine.value.size > 0 && (session.write_doctypes || []).includes(doctype))))

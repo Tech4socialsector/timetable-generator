@@ -20,6 +20,7 @@ export const NAV = [
       { label: 'Classrooms & labs', icon: 'lucide-door-open', route: 'Rooms' },
       { label: 'Course categories', icon: 'lucide-tag', route: 'Categories' },
       { label: 'Bulk upload', icon: 'lucide-upload', route: 'Import' },
+      { label: 'Changes to verify', icon: 'lucide-badge-check', route: 'Changes', badge: 'changes' },
     ],
   },
   {

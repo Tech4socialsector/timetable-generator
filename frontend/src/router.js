@@ -23,6 +23,7 @@ const routes = [
       { path: 'rooms', name: 'Rooms', component: () => import('./pages/Rooms.vue') },
       { path: 'categories', name: 'Categories', component: () => import('./pages/Categories.vue') },
       { path: 'meetings', name: 'Meetings', component: () => import('./pages/Meetings.vue') },
+      { path: 'changes', name: 'Changes', component: () => import('./pages/Changes.vue') },
       { path: 'import', name: 'Import', component: () => import('./pages/Import.vue') },
       { path: 'rules', name: 'Rules', component: () => import('./pages/Rules.vue') },
       { path: 'generate', name: 'Generate', component: () => import('./pages/Generate.vue') },

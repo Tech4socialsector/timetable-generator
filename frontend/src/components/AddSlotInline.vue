@@ -41,7 +41,7 @@ const saving = ref(false)
 const error = ref('')
 const nameInput = ref(null)
 const form = reactive({ label: '', start_time: '', end_time: '', regular: false })
-const canAdd = computed(() => !props.disabled && session.is_manager && plan.overview.data?.plan?.status !== 'Finalised' && week.value.slots_per_day < 12)
+const canAdd = computed(() => !props.disabled && session.is_manager && plan.overview.data?.plan?.status !== 'Finalised' && !plan.overview.data?.plan?.frozen && week.value.slots_per_day < 12)
 
 async function start() {
   Object.assign(form, { label: '', start_time: '', end_time: '', regular: false })

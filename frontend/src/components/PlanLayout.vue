@@ -6,6 +6,10 @@
       </Alert>
     </div>
     <div v-else class="min-h-full bg-[var(--tt-bg)]">
+      <p v-if="planCtx.overview.data?.plan?.frozen" class="tt-issue soft !rounded-none border-b border-[var(--tt-line)] px-6" role="status">
+        <span class="lucide-snowflake mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>This cycle is <b>frozen</b>: its data can't be changed. The programme office can unfreeze it on <router-link :to="{ name: 'Changes', params: { plan } }" class="underline">Changes to verify</router-link>.</span>
+      </p>
       <p v-if="session.school_access" class="tt-notice !rounded-none border-b border-[var(--tt-line)] px-6" role="status">
         <span class="ic lucide-school size-4 shrink-0" aria-hidden="true" />
         <span v-if="session.school_access.edit.length">You can view every school and change records of <b>{{ session.school_access.edit.join(', ') }}</b> only.</span>

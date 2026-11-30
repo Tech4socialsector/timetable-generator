@@ -37,6 +37,8 @@ def _check_upload(plan: str):
 	check_plan(plan)
 	if not (frappe.has_permission("TT Section", "create") or frappe.has_permission("TT Section", "write")):
 		frappe.throw(_("You do not have permission to upload courses."), frappe.PermissionError)
+	if frappe.db.get_value("TT Plan", plan, "frozen"):
+		frappe.throw(_("This cycle is frozen. Unfreeze it before uploading data."))
 	if frappe.db.get_value("TT Plan", plan, "status") == "Finalised":
 		frappe.throw(_("This plan is finalised. Reopen it before uploading data."))
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):

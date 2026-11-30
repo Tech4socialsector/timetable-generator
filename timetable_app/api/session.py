@@ -102,7 +102,7 @@ def get_overview(plan: str) -> dict:
 		current["current"] = True
 	return {
 		"badges": _nav_badges(plan, doc.active_version, versions),
-		"plan": {k: doc.get(k) for k in ("name", "plan_name", "campus", "academic_year", "start_date", "end_date", "status", "active_version", "time_limit")},
+		"plan": {k: doc.get(k) for k in ("name", "plan_name", "campus", "academic_year", "start_date", "end_date", "status", "active_version", "time_limit", "frozen", "require_verification")},
 		"slots": [{"slot_index": s.slot_index, "label": s.label, "start_time": _hhmm(s.start_time), "end_time": _hhmm(s.end_time), "regular": s.regular} for s in doc.slots],
 		"week": week_payload(plan),
 		"counts": counts,
@@ -123,6 +123,7 @@ def _nav_badges(plan: str, active_version: str | None, versions: list) -> dict:
 		"faculty_no_availability": sum(1 for f in faculty if not any((f.get(d) or "").strip() for d in day_fields)),
 		"submitted": frappe.db.count("TT Version", {"plan": plan, "approval_status": "Submitted"}),
 		"hard_issues": (frappe.db.get_value("TT Version", checked, "hard_issues") or 0) if checked else 0,
+		"changes_pending": frappe.db.count("TT Change", {"plan": plan, "status": "Pending"}),
 	}
 
 

@@ -160,8 +160,16 @@ app_license = "mit"
 # Hook on document methods and events
 
 # School-scoped editing: see timetable_app/school_scope.py
+# Maker-checker log for courses, categories, faculty and meetings: see timetable_app/maker_checker.py
 doc_events = {
-	dt: {"validate": "timetable_app.school_scope.validate", "on_trash": "timetable_app.school_scope.on_trash"}
+	dt: {
+		"validate": "timetable_app.school_scope.validate",
+		"on_trash": [
+			"timetable_app.school_scope.on_trash",
+			*(["timetable_app.maker_checker.on_trash"] if dt in ("TT Section", "TT Category", "TT Faculty", "TT Meeting") else []),
+		],
+		**({"on_update": "timetable_app.maker_checker.on_update"} if dt in ("TT Section", "TT Category", "TT Faculty", "TT Meeting") else {}),
+	}
 	for dt in (
 		"TT Section", "TT Programme", "TT Category", "TT Meeting", "TT Faculty", "TT Programme Master", "TT Cohort", "TT Faculty Master",
 	)
@@ -309,13 +317,13 @@ add_to_apps_screen = [
 permission_query_conditions = {
 	"TT Plan": "timetable_app.permissions.plan_query_conditions",
 	**{dt: "timetable_app.permissions.plan_child_query_conditions" for dt in (
-		"TT Category", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
+		"TT Category", "TT Change", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
 	)},
 }
 has_permission = {
 	"TT Plan": "timetable_app.permissions.has_plan_permission",
 	**{dt: "timetable_app.permissions.has_plan_child_permission" for dt in (
-		"TT Category", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
+		"TT Category", "TT Change", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
 	)},
 }
 

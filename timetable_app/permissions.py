@@ -9,7 +9,7 @@ rather than TT Campus. People without a campus restriction are not affected.
 import frappe
 
 PLAN_CHILD_DOCTYPES = (
-	"TT Category", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
+	"TT Category", "TT Change", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
 )  # fmt: skip
 
 

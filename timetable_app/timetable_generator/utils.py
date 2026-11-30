@@ -138,5 +138,8 @@ def normalise_list(doc, field, upper=False, lower=False):
 def assert_plan_editable(doc):
 	if doc.flags.ignore_plan_lock or not doc.get("plan"):
 		return
-	if frappe.db.get_value("TT Plan", doc.plan, "status") == "Finalised":
+	status, frozen = frappe.db.get_value("TT Plan", doc.plan, ["status", "frozen"]) or (None, 0)
+	if status == "Finalised":
 		frappe.throw(_("Plan {0} is finalised. Reopen it before changing its data.").format(doc.plan))
+	if frozen and not doc.flags.tt_restoring:
+		frappe.throw(_("Plan {0} is frozen. Unfreeze it before changing its data.").format(doc.plan), title=_("Frozen"))

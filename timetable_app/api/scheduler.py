@@ -72,6 +72,10 @@ def check_readiness(plan: str) -> dict:
 			"rooms": len(sc.locations),
 		}
 	issues += validate_rows(plan_rows(plan), frappe.db.get_value("TT Plan", plan, "campus"))
+	pending = frappe.db.count("TT Change", {"plan": plan, "status": "Pending"})
+	if pending:
+		issues.append({"level": "warning", "code": "changes_not_verified", "sheet": "", "ref": "",
+					   "message": _("{0} changes are waiting for verification; the timetable will use them as they are.").format(pending)})  # fmt: skip
 	errors = sum(1 for i in issues if i["level"] == "error")
 	warnings = sum(1 for i in issues if i["level"] == "warning")
 	payload = {

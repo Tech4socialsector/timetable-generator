@@ -125,6 +125,8 @@ def import_workbook(plan: str, file_url: str, import_timetable: int = 0) -> dict
 	"""Replace the plan's data with the workbook contents."""
 	check_plan(plan, "write")
 	require_manager()
+	if frappe.db.get_value("TT Plan", plan, "frozen"):
+		frappe.throw(_("This cycle is frozen. Unfreeze it before uploading data."))
 	if frappe.db.get_value("TT Plan", plan, "status") == "Finalised":
 		frappe.throw(_("This plan is finalised. Reopen it before importing data."))
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):

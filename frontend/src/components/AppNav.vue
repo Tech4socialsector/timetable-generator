@@ -86,6 +86,8 @@ function badge(item) {
       return null
     case 'checks':
       return b.hard_issues ? { text: b.hard_issues, tone: 'bad', title: `${b.hard_issues} hard issues` } : null
+    case 'changes':
+      return b.changes_pending ? { text: b.changes_pending, tone: 'warn', title: `${b.changes_pending} changes waiting for verification` } : null
     case 'versions':
       return b.submitted ? { text: b.submitted, title: `${b.submitted} waiting for approval` } : null
     default:
