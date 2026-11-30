@@ -115,7 +115,7 @@ def _deny(doctype: str, values, access: dict, action: str):
 
 
 def validate(doc, method=None):
-	if doc.doctype not in SCOPED_DOCTYPES or frappe.flags.in_install or frappe.flags.in_migrate:
+	if doc.doctype not in SCOPED_DOCTYPES or doc.flags.tt_system or frappe.flags.in_install or frappe.flags.in_migrate:
 		return
 	access = school_access()
 	if access is None:

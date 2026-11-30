@@ -1,67 +1,119 @@
 <template>
   <PageHead title="Bulk upload">
-    <Button icon-left="lucide-file-down" label="Download template" @click="download('timetable_app.api.data_io.download_template')" />
-    <Button icon-left="lucide-download" label="Export current data" @click="download('timetable_app.api.data_io.export_inputs', { plan: plan.name })" />
+    <Button icon-left="lucide-download" label="Current Course_Plan" @click="download('timetable_app.api.course_plan.download', { plan: plan.name })" />
+    <Button icon-left="lucide-file-down" label="Full template" @click="download('timetable_app.api.data_io.download_template')" />
   </PageHead>
   <div class="tt-page tt-narrow space-y-6">
-    <PageIntro title="Bulk upload" icon="lucide-upload" description="Bring in a whole planning workbook at once. You can check it before anything is replaced." />
-    <Alert v-if="!canEdit" theme="amber" title="Read only" description="Only the programme office can import data, and not while the plan is finalised." />
-    <section class="rounded-xl border border-outline-gray-2 bg-surface-base p-5">
-      <h2 class="font-medium text-ink-gray-8">1. Upload the planning workbook</h2>
-      <p class="mt-1 text-sm text-ink-gray-5">
-        An .xlsx file with the sheets <b>Programs, Terms, Categories, Rooms, Faculty, Meeting Slots</b> and <b>Course_Plan</b>. Older workbooks with a <b>Sections</b> sheet and the old column names still work.
+    <PageIntro title="Bulk upload" icon="lucide-upload"
+      description="Upload each school's Course_Plan and Categories. Every upload adds to this cycle: new courses are added, changed cells are updated, nothing is deleted." />
+
+    <div class="tt-seg" role="group" aria-label="Upload type">
+      <button type="button" :aria-pressed="mode === 'add'" @click="setMode('add')">Add Course_Plan &amp; Categories</button>
+      <button v-if="session.is_manager" type="button" :aria-pressed="mode === 'replace'" @click="setMode('replace')">Replace with a full workbook</button>
+    </div>
+
+    <p v-if="!canUpload" class="tt-issue soft"><span class="lucide-lock mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {{ mode === 'add' ? 'You can view this page but not upload: you need rights to add courses, and the plan must not be finalised.' : 'Only the programme office can replace plan data, and not while the plan is finalised.' }}</p>
+
+    <section>
+      <h2>1. Choose the file</h2>
+      <p v-if="mode === 'add'" class="mt-1 text-[13.5px] text-[var(--tt-muted)]">
+        An .xlsx file with a <b>Course_Plan</b> sheet, a <b>Categories</b> sheet, or both (older files with a <b>Sections</b> sheet work too).
+        Other sheets are ignored: programmes, rooms and faculty names come from <router-link :to="{ name: 'MasterData' }" class="text-[var(--tt-accent)] underline">Master Data</router-link>.
+        Start from <b>Current Course_Plan</b> above to get this cycle's latest data.
+      </p>
+      <p v-else class="mt-1 text-[13.5px] text-[var(--tt-muted)]">
+        An .xlsx file with the sheets <b>Programs, Terms, Categories, Rooms, Faculty, Meeting Slots</b> and <b>Course_Plan</b>.
         If it also has a <b>Timetable</b> sheet, that timetable can be imported as a version.
       </p>
       <FileUploader class="mt-4" file-types=".xlsx" :validate-file="validate" @success="onUploaded">
         <template #default="{ openFileSelector, uploading, progress, error }">
           <div class="flex items-center gap-3">
-            <Button :disabled="!canEdit" :loading="uploading" icon-left="lucide-upload" :label="uploading ? `Uploading ${progress}%` : file ? 'Choose another file' : 'Choose file'" @click="openFileSelector" />
-            <span v-if="file" class="text-sm text-ink-gray-7">{{ file.file_name }}</span>
+            <button type="button" class="tt-btn" :disabled="!canUpload || uploading" @click="openFileSelector">
+              <span class="lucide-upload size-4" aria-hidden="true" /> {{ uploading ? `Uploading ${progress}%` : file ? 'Choose another file' : 'Choose file' }}
+            </button>
+            <span v-if="file" class="text-[13.5px]">{{ file.file_name }}</span>
           </div>
           <ErrorMessage class="mt-2" :message="error" />
         </template>
       </FileUploader>
     </section>
 
-    <section v-if="file" class="rounded-xl border border-outline-gray-2 bg-surface-base p-5">
-      <h2 class="font-medium text-ink-gray-8">2. Check the contents</h2>
-      <div v-if="preview.loading" class="flex items-center gap-2 py-6 text-sm text-ink-gray-5"><Spinner class="size-4" /> Reading workbook…</div>
-      <ErrorMessage v-else-if="preview.error" :message="preview.error" />
-      <div v-else-if="preview.data" class="mt-3 space-y-4">
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div v-for="(n, s) in preview.data.sheets" :key="s" class="rounded border border-outline-gray-2 p-2">
-            <div class="text-xs text-ink-gray-5">{{ s }}</div>
-            <div class="text-lg font-semibold tabular-nums" :class="preview.data.missing_sheets.includes(s) ? 'text-ink-red-7' : 'text-ink-gray-9'">
-              {{ preview.data.missing_sheets.includes(s) ? 'missing' : n }}
-            </div>
+    <section v-if="file">
+      <h2>2. Check what will change</h2>
+      <div v-if="pv.loading" class="flex items-center gap-2 py-6 text-[13.5px] text-[var(--tt-muted)]"><Spinner class="size-4" /> Reading the file…</div>
+      <ErrorMessage v-else-if="pv.error" :message="errorMessage(pv.error)" />
+      <div v-else-if="pv.data && mode === 'add'" class="mt-3 space-y-4">
+        <div class="tt-tiles">
+          <div v-for="(c, sheet) in pv.data.counts" :key="sheet" class="tt-tile">
+            <span>{{ sheet }}</span>
+            <b>{{ (c.add || 0) + (c.update || 0) }}</b>
+            <small>{{ c.add || 0 }} new · {{ c.update || 0 }} changed · {{ c.same || 0 }} same<template v-if="c.error"> · <span class="text-[var(--tt-bad)]">{{ c.error }} with problems</span></template></small>
           </div>
         </div>
-        <IssueList :issues="preview.data.issues" empty-text="The workbook looks good." />
+        <p v-if="pv.data.ignored_sheets.length" class="tt-notice"><span class="ic lucide-info size-4 shrink-0" aria-hidden="true" />
+          <span>Ignored sheets: {{ pv.data.ignored_sheets.join(', ') }}. Only Course_Plan and Categories are read.</span></p>
+        <p v-if="!pv.data.campus" class="tt-issue soft"><span class="lucide-map-pin mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          This plan has no campus, so programmes and rooms can't be taken from Master Data. Set the campus in Term setup first.</p>
+        <div v-if="pv.data.rows.length" class="tt-tbl-wrap max-h-80 overflow-y-auto">
+          <table class="tt-tbl">
+            <thead class="sticky top-0"><tr><th>Sheet</th><th>Row</th><th>Course / category</th><th>What happens</th></tr></thead>
+            <tbody>
+              <tr v-for="r in pv.data.rows" :key="`${r.sheet}${r.row}`">
+                <td>{{ r.sheet }}</td><td class="tabular-nums">{{ r.row }}</td><td class="font-medium">{{ r.key }}</td>
+                <td>
+                  <span v-if="r.action === 'add'" class="tt-pill acc">New</span>
+                  <span v-else-if="r.action === 'update'" class="tt-pill warn" :title="r.changes.join(', ')">Changes {{ r.changes.length }} {{ r.changes.length === 1 ? 'field' : 'fields' }}</span>
+                  <span v-else class="text-[var(--tt-bad)]">{{ r.message }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3 class="mb-2 text-[14px] font-semibold">Upload checks on the combined data</h3>
+          <IssueList :issues="pv.data.issues" empty-text="Categories and Master Data checks pass." />
+        </div>
+      </div>
+      <div v-else-if="pv.data" class="mt-3 space-y-4">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div v-for="(n, s) in pv.data.sheets" :key="s" class="tt-tile !p-3">
+            <span>{{ s }}</span>
+            <b class="!text-[18px]" :class="{ 'text-[var(--tt-bad)]': pv.data.missing_sheets.includes(s) }">{{ pv.data.missing_sheets.includes(s) ? 'missing' : n }}</b>
+          </div>
+        </div>
+        <IssueList :issues="pv.data.issues" empty-text="The workbook looks good." />
       </div>
     </section>
 
-    <section v-if="preview.data" class="rounded-xl border border-outline-gray-2 bg-surface-base p-5">
-      <h2 class="font-medium text-ink-gray-8">3. Import</h2>
-      <p class="mt-1 text-sm text-ink-gray-5">Importing <b>replaces</b> all programmes, terms, categories, rooms, faculty, meetings and sections in this plan. Existing timetable versions are kept.</p>
-      <Checkbox v-if="preview.data.timetable_rows" v-model="withTimetable" class="mt-3"
-        :label="`Also import the existing timetable (${preview.data.timetable_rows} sessions) as a version`"
-        description="Useful to review it, check it for clashes, or use it as the starting point for the solver." />
-      <div class="mt-4 flex items-center gap-3">
-        <Button variant="solid" :loading="importing" :disabled="!canEdit" label="Replace plan data" @click="confirmImport" />
-        <span v-if="preview.data.errors" class="text-sm text-ink-amber-7">The workbook has {{ preview.data.errors }} blocking problems; you can import and fix them in the app.</span>
+    <section v-if="pv.data">
+      <h2>3. {{ mode === 'add' ? 'Add to this cycle' : 'Replace' }}</h2>
+      <p class="mt-1 text-[13.5px] text-[var(--tt-muted)]">
+        <template v-if="mode === 'add'">New rows are added and filled cells update existing rows; empty cells keep what is stored. Rows with problems are skipped and listed. Nothing is deleted.</template>
+        <template v-else>Importing <b>replaces</b> all programmes, terms, categories, rooms, faculty, meetings and sections in this plan. Existing timetable versions are kept.</template>
+      </p>
+      <Checkbox v-if="mode === 'replace' && pv.data.timetable_rows" v-model="withTimetable" class="mt-3"
+        :label="`Also import the existing timetable (${pv.data.timetable_rows} sessions) as a version`" />
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" class="tt-btn primary" :disabled="!canUpload || importing || (mode === 'add' && !changes)" @click="mode === 'add' ? doAdd() : confirmReplace()">
+          <Spinner v-if="importing" class="size-4" /> {{ mode === 'add' ? (changes ? `Add ${changes} rows to this cycle` : 'Nothing new to add') : 'Replace plan data' }}
+        </button>
+        <span v-if="pv.data.errors" class="text-[13.5px] text-[var(--tt-warn)]">{{ pv.data.errors }} blocking problems; you can still upload and fix them in the app.</span>
       </div>
-      <div v-if="result" class="mt-4 space-y-2 rounded bg-surface-gray-1 p-3 text-sm">
-        <div class="font-medium text-ink-gray-8">Imported</div>
-        <div class="flex flex-wrap gap-x-4 gap-y-1 text-ink-gray-7">
-          <span v-for="(n, dt) in result.counts" :key="dt">{{ dt.replace('TT ', '') }}: <b>{{ n }}</b></span>
+      <div v-if="result" class="mt-4 space-y-2 rounded-[8px] bg-[var(--tt-surface-2)] p-3 text-[13.5px]">
+        <div class="font-semibold">Done</div>
+        <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <span v-for="(n, k) in result.counts" :key="k">{{ k.replace('TT ', '') }}: <b>{{ n }}</b></span>
         </div>
+        <p v-for="n in result.notes || []" :key="n" class="text-[var(--tt-warn)]">{{ n }}</p>
         <div v-if="result.skipped.length">
-          <div class="text-ink-amber-7">{{ result.skipped.length }} rows were skipped:</div>
-          <ul class="max-h-40 list-disc overflow-y-auto pl-5 text-ink-gray-6"><li v-for="s in result.skipped" :key="s">{{ s }}</li></ul>
+          <div class="text-[var(--tt-warn)]">{{ result.skipped.length }} rows were skipped:</div>
+          <ul class="max-h-40 list-disc overflow-y-auto pl-5 text-[var(--tt-muted)]"><li v-for="s in result.skipped" :key="s">{{ s }}</li></ul>
         </div>
         <div class="flex gap-2 pt-1">
-          <Button variant="solid" label="Check readiness" :route="{ name: 'Generate', params: { plan: plan.name } }" />
-          <Button v-if="result.version" label="Open imported timetable" :route="{ name: 'Review', params: { plan: plan.name, version: result.version } }" />
+          <router-link class="tt-btn sm primary" :to="{ name: 'Sections', params: { plan: plan.name } }">Open course list</router-link>
+          <router-link class="tt-btn sm" :to="{ name: 'Generate', params: { plan: plan.name } }">Check readiness</router-link>
+          <router-link v-if="result.version" class="tt-btn sm" :to="{ name: 'Review', params: { plan: plan.name, version: result.version } }">Open imported timetable</router-link>
         </div>
       </div>
     </section>
@@ -69,38 +121,65 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { Alert, Button, Checkbox, ErrorMessage, FileUploader, Spinner, createResource, dialog, toast } from 'frappe-ui'
+import { computed, ref } from 'vue'
+import { Button, Checkbox, ErrorMessage, FileUploader, Spinner, createResource, dialog, toast } from 'frappe-ui'
 import IssueList from '@/components/IssueList.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
 import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
-import { api, download } from '@/utils/api'
+import { session } from '@/session'
+import { api, download, errorMessage } from '@/utils/api'
 
 const plan = usePlan()
-const { canEdit } = useEditing()
+const { canEdit: canAddCourses } = useEditing('TT Section')
+const { canEdit: canReplace } = useEditing()
+const mode = ref('add')
+const canUpload = computed(() => (mode.value === 'add' ? canAddCourses.value : canReplace.value))
 const file = ref(null)
 const withTimetable = ref(true)
 const importing = ref(false)
 const result = ref(null)
-const preview = createResource({ url: 'timetable_app.api.data_io.preview_workbook', onError: () => {} })
+const addPreview = createResource({ url: 'timetable_app.api.course_plan.preview', method: 'GET', onError: () => {} })
+const replacePreview = createResource({ url: 'timetable_app.api.data_io.preview_workbook', onError: () => {} })
+const pv = computed(() => (mode.value === 'add' ? addPreview : replacePreview))
+const changes = computed(() => Object.values(addPreview.data?.counts || {}).reduce((n, c) => n + (c.add || 0) + (c.update || 0), 0))
 const validate = (f) => (!f.name.toLowerCase().endsWith('.xlsx') ? 'Choose an .xlsx file' : null)
 
+function runPreview() {
+  if (!file.value) return
+  result.value = null
+  const r = mode.value === 'add' ? addPreview : replacePreview
+  r.submit({ file_url: file.value.file_url, plan: plan.name }).catch(() => {})
+}
+function setMode(m) {
+  mode.value = m
+  runPreview()
+}
 function onUploaded(f) {
   file.value = f
-  result.value = null
-  preview.submit({ file_url: f.file_url, plan: plan.name }).catch(() => {})
+  runPreview()
 }
-function confirmImport() {
+async function doAdd() {
+  importing.value = true
+  try {
+    result.value = await api('timetable_app.api.course_plan.import_upload', { plan: plan.name, file_url: file.value.file_url })
+    toast.success('Added to this cycle')
+    plan.reload()
+    addPreview.submit({ file_url: file.value.file_url, plan: plan.name }).catch(() => {})
+  } finally {
+    importing.value = false
+  }
+}
+function confirmReplace() {
   dialog.confirm({
     title: 'Replace plan data?',
     message: 'All current setup data in this plan will be replaced by the workbook contents.',
     confirmLabel: 'Replace',
-    onConfirm: doImport,
+    onConfirm: doReplace,
   })
 }
-async function doImport() {
+async function doReplace() {
   importing.value = true
   try {
     result.value = await api('timetable_app.api.data_io.import_workbook', { plan: plan.name, file_url: file.value.file_url, import_timetable: withTimetable.value ? 1 : 0 })

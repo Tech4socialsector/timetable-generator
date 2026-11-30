@@ -58,6 +58,40 @@ def _timetable_sheet(content: bytes) -> list[dict]:
 		wb.close()
 
 
+# --------------------------------------------------------------------------- workbook row -> record values
+
+
+def category_values(r: dict) -> dict:
+	"""TT Category values from a Categories sheet row (Scheduling_Type/Count are read as choice_type/count)."""
+	cid = col(r, "ID", "id") or col(r, "Name")
+	return {
+		"category_id": cid, "category_name": col(r, "Name") or cid, "choice_type": normalise_choice_type(col(r, "choice_type")),
+		"choice_count": cint(col(r, "choice_count") or 0), "allowed_slots": col(r, "allowed_slots"),
+		"allowed_days": col(r, "allowed_days"), "preferred_slots": col(r, "preferred_slot", "preferred_slots"),
+	}  # fmt: skip
+
+
+def section_values(r: dict) -> dict:
+	"""TT Section values from a Course_Plan sheet row."""
+	code = col(r, "course_code")
+	num = col(r, "section_number") or "1"
+	cap = col(r, "required_room_capacity")
+	credits = col(r, "Credits", "credits")
+	return {
+		"serial_no": col(r, "SI no", "Sl no", "S.No", "serial_no"), "course_code": code, "section_number": cint(float(num)), "course_name": col(r, "course_name"), "category": col(r, "category"),
+		"faculty_ids": col(r, "faculty_id", "faculty_ids"), "theory_durations": col(r, "theory_durations"),
+		"lab_durations": col(r, "lab_durations"), "required_room_capacity": cint(float(cap)) if cap else 0,
+		"required_lab_type": col(r, "required_lab_type"), "required_cohorts": col(r, "required_cohorts", "cohorts"),
+		"optional_cohorts": col(r, "optional_cohorts"), "allowed_slots": col(r, "allowed_slots"), "allowed_days": col(r, "allowed_days"),
+		"preferred_slot": col(r, "preferred_slot", "preferred_slots"), "program_ids": col(r, "program_ids", "program_id"),
+		"term_id": col(r, "term_id") or "FULL", "start_date": parse_date(r.get("Start date")), "end_date": parse_date(r.get("End date")),
+		"preferred_theory_buildings": col(r, "preferred_theory_buildings"), "preferred_theory_layouts": col(r, "preferred_theory_layouts"),
+		"preferred_lab_buildings": col(r, "preferred_lab_buildings"), "preferred_lab_layouts": col(r, "preferred_lab_layouts"),
+		"school": col(r, "school"), "credits": float(credits) if _is_number(credits) else 0, "group_name": col(r, "Group", "group"),
+		"remarks": col(r, "Remarks", "remarks"),
+	}  # fmt: skip
+
+
 # --------------------------------------------------------------------------- preview / import
 
 
@@ -136,11 +170,7 @@ def import_workbook(plan: str, file_url: str, import_timetable: int = 0) -> dict
 		if not cid or cid.lower() in seen:
 			continue
 		seen.add(cid.lower())
-		insert("TT Category", {
-			"category_id": cid, "category_name": col(r, "Name") or cid, "choice_type": normalise_choice_type(col(r, "choice_type")),
-			"choice_count": cint(col(r, "choice_count") or 0), "allowed_slots": col(r, "allowed_slots"),
-			"allowed_days": col(r, "allowed_days"), "preferred_slots": col(r, "preferred_slot", "preferred_slots"),
-		}, cid)  # fmt: skip
+		insert("TT Category", category_values(r), cid)
 	seen = set()
 	for r in rows.get("Rooms", []):
 		rid = col(r, "id", "room_id")
@@ -184,21 +214,7 @@ def import_workbook(plan: str, file_url: str, import_timetable: int = 0) -> dict
 			skipped.append(f"TT Section {key}: duplicate row")
 			continue
 		seen.add(key)
-		cap = col(r, "required_room_capacity")
-		credits = col(r, "Credits", "credits")
-		insert("TT Section", {
-			"serial_no": col(r, "SI no", "Sl no", "S.No", "serial_no"), "course_code": code, "section_number": cint(float(num)), "course_name": col(r, "course_name"), "category": col(r, "category"),
-			"faculty_ids": col(r, "faculty_id", "faculty_ids"), "theory_durations": col(r, "theory_durations"),
-			"lab_durations": col(r, "lab_durations"), "required_room_capacity": cint(float(cap)) if cap else 0,
-			"required_lab_type": col(r, "required_lab_type"), "required_cohorts": col(r, "required_cohorts", "cohorts"),
-			"optional_cohorts": col(r, "optional_cohorts"), "allowed_slots": col(r, "allowed_slots"), "allowed_days": col(r, "allowed_days"),
-			"preferred_slot": col(r, "preferred_slot", "preferred_slots"), "program_ids": col(r, "program_ids", "program_id"),
-			"term_id": col(r, "term_id") or "FULL", "start_date": parse_date(r.get("Start date")), "end_date": parse_date(r.get("End date")),
-			"preferred_theory_buildings": col(r, "preferred_theory_buildings"), "preferred_theory_layouts": col(r, "preferred_theory_layouts"),
-			"preferred_lab_buildings": col(r, "preferred_lab_buildings"), "preferred_lab_layouts": col(r, "preferred_lab_layouts"),
-			"school": col(r, "school"), "credits": float(credits) if _is_number(credits) else 0, "group_name": col(r, "Group", "group"),
-			"remarks": col(r, "Remarks", "remarks"),
-		}, key)  # fmt: skip
+		insert("TT Section", section_values(r), key)
 
 	auto = getattr(frappe.local, "tt_auto_faculty", None) or []
 	frappe.local.tt_auto_faculty = []
