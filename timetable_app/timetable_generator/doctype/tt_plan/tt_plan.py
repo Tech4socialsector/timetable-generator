@@ -27,7 +27,7 @@ ABS_SLOT_FIELDS = {"TT Section": ["allowed_slots", "preferred_slot"], "TT Catego
 DAY_INDEX_FIELDS = {"TT Section": ["allowed_days"], "TT Category": ["allowed_days"]}
 
 # Every DocType that belongs to a plan, children first (deletion order).
-PLAN_DOCTYPES = ["TT Entry", "TT Version", "TT Section", "TT Meeting", "TT Faculty", "TT Room", "TT Category", "TT Term", "TT Programme"]
+PLAN_DOCTYPES = ["TT Change Request", "TT Change", "TT Holiday", "TT Room Booking", "TT Entry", "TT Version", "TT Section", "TT Meeting", "TT Faculty", "TT Room", "TT Category", "TT Term", "TT Programme"]
 
 
 class TTPlan(Document):

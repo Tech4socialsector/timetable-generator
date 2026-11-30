@@ -32,7 +32,7 @@ const targets = computed(() => {
   if (!q) return []
   const pages = NAV.flatMap((g) => g.items)
     .filter((i) => i.label.toLowerCase().includes(q))
-    .map((i) => ({ kind: 'Page', label: i.label, route: i.screen ? 'Planned' : i.route, screen: i.screen, app: i.app, action: i.action }))
+    .map((i) => ({ kind: 'Page', label: i.label, route: i.route, app: i.app, action: i.action }))
   return [...pages, ...(results.data || [])]
 })
 
@@ -50,7 +50,6 @@ function go(i) {
   const params = { plan: plan.name }
   if (t.action === 'settings') openSettings()
   else if (t.app) router.push({ name: t.route })
-  else if (t.screen) router.push({ name: 'Planned', params: { ...params, screen: t.screen } })
   else if (t.route === 'Review') router.push({ name: 'Versions', params })
   else router.push({ name: t.route, params, query: t.q ? { q: t.q } : {} })
   picked.value = null

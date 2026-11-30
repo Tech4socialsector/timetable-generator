@@ -143,16 +143,23 @@ def move_entry(entry: str, day_index: int, slot_index: int, room_id: str | None 
 	issues = _conflicts_for(cand, entries, ctx)
 	if issues and not cint(force):
 		return {"saved": False, "issues": issues}
-	frappe.db.set_value("TT Entry", entry, {
+	all_issues = apply_move(v.name, me, d, s, new_room, ctx)
+	return {"saved": True, "issues": issues, "hard_issues": len(all_issues)}
+
+
+def apply_move(version: str, me: dict, d: int, s: int, new_room: str, ctx, note: str = "") -> list[dict]:
+	"""Move a session, store the version's clash checks again and log it on the version. Callers check rights."""
+	frappe.db.set_value("TT Entry", me["name"], {
 		"day_index": d, "slot_index": s, "room_id": new_room,
 		"room_name": ctx.rooms.get(new_room, {}).get("name", "") if new_room else "", "is_manual": 1,
 	})  # fmt: skip
-	all_issues = check_entries(entry_dicts(v.name), ctx)
-	frappe.db.set_value("TT Version", v.name, {"checks": json.dumps(all_issues), "hard_issues": len(all_issues)})
-	frappe.get_doc("TT Version", v.name).add_comment(
-		"Info", _("Moved {0} to {1} slot {2}{3}").format(me["session_key"], week.days[d], s, f", room {new_room}" if new_room else "")
+	all_issues = check_entries(entry_dicts(version), ctx)
+	frappe.db.set_value("TT Version", version, {"checks": json.dumps(all_issues), "hard_issues": len(all_issues)})
+	frappe.get_doc("TT Version", version).add_comment(
+		"Info",
+		_("Moved {0} to {1} slot {2}{3}").format(me["session_key"], ctx.week.days[d], s, f", room {new_room}" if new_room else "") + note,
 	)
-	return {"saved": True, "issues": issues, "hard_issues": len(all_issues)}
+	return all_issues
 
 
 @frappe.whitelist()

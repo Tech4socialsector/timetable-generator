@@ -317,13 +317,13 @@ add_to_apps_screen = [
 permission_query_conditions = {
 	"TT Plan": "timetable_app.permissions.plan_query_conditions",
 	**{dt: "timetable_app.permissions.plan_child_query_conditions" for dt in (
-		"TT Category", "TT Change", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
+		"TT Category", "TT Change", "TT Change Request", "TT Entry", "TT Holiday", "TT Room Booking", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
 	)},
 }
 has_permission = {
 	"TT Plan": "timetable_app.permissions.has_plan_permission",
 	**{dt: "timetable_app.permissions.has_plan_child_permission" for dt in (
-		"TT Category", "TT Change", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
+		"TT Category", "TT Change", "TT Change Request", "TT Entry", "TT Holiday", "TT Room Booking", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
 	)},
 }
 

@@ -12,7 +12,8 @@ from timetable_app.timetable_generator.utils import plan_week
 
 APP_ROLES = {"Timetable Manager", "Timetable Approver", "Timetable Viewer", "System Manager"}
 WRITE_DOCTYPES = ("TT Section", "TT Faculty", "TT Room", "TT Category", "TT Meeting", "TT Term", "TT Programme", "TT Plan",
-                  "TT Programme Master", "TT Cohort", "TT Faculty Master", "TT Room Master", "TT Time Slot", "TT School", "TT Campus")
+                  "TT Programme Master", "TT Cohort", "TT Faculty Master", "TT Room Master", "TT Time Slot", "TT School", "TT Campus",
+                  "TT Holiday", "TT Room Booking")
 
 
 def has_app_permission() -> bool:
@@ -130,6 +131,7 @@ def _nav_badges(plan: str, active_version: str | None, versions: list) -> dict:
 		"submitted": frappe.db.count("TT Version", {"plan": plan, "approval_status": "Submitted"}),
 		"hard_issues": (frappe.db.get_value("TT Version", checked, "hard_issues") or 0) if checked else 0,
 		"changes_pending": frappe.db.count("TT Change", {"plan": plan, "status": "Pending"}),
+		"requests_open": frappe.db.count("TT Change Request", {"plan": plan, "status": "Open"}),
 	}
 
 

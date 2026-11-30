@@ -53,7 +53,6 @@ function to(item) {
   // app-level pages keep the plan's campus so Master Data opens on the right one
   if (item.app) return { name: item.route, query: item.route === 'MasterData' && ov.value?.plan?.campus ? { campus: ov.value.plan.campus } : {} }
   const params = { plan: plan.name }
-  if (item.screen) return { name: 'Planned', params: { ...params, screen: item.screen } }
   if (item.route === 'Review') return reviewVersion.value ? { name: 'Review', params: { ...params, version: reviewVersion.value } } : { name: 'Versions', params }
   return { name: item.route, params }
 }
@@ -66,7 +65,6 @@ function onItem(item) {
 
 function isCurrent(item) {
   if (item.action) return false
-  if (item.screen) return route.name === 'Planned' && route.params.screen === item.screen
   return route.name === item.route
 }
 
@@ -88,6 +86,8 @@ function badge(item) {
       return b.hard_issues ? { text: b.hard_issues, tone: 'bad', title: `${b.hard_issues} hard issues` } : null
     case 'changes':
       return b.changes_pending ? { text: b.changes_pending, tone: 'warn', title: `${b.changes_pending} changes waiting for verification` } : null
+    case 'requests':
+      return b.requests_open ? { text: b.requests_open, tone: 'warn', title: `${b.requests_open} open change requests` } : null
     case 'versions':
       return b.submitted ? { text: b.submitted, title: `${b.submitted} waiting for approval` } : null
     default:

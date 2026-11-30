@@ -1,0 +1,218 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-11-30 19:00:00.000000",
+ "description": "A request to move a class in a published timetable. Re-checked for clashes before the programme office applies it.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "plan",
+  "version",
+  "entry",
+  "title",
+  "status",
+  "col1",
+  "from_day",
+  "from_slot",
+  "from_room",
+  "to_day",
+  "to_slot",
+  "to_room",
+  "sec2",
+  "reason",
+  "issues",
+  "decided_by",
+  "decided_on",
+  "decision_comment"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan",
+   "fieldtype": "Link",
+   "idx": 1,
+   "in_standard_filter": 1,
+   "label": "Plan",
+   "options": "TT Plan",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "version",
+   "fieldtype": "Link",
+   "idx": 2,
+   "label": "Version",
+   "options": "TT Version",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "entry",
+   "fieldtype": "Link",
+   "idx": 3,
+   "label": "Session",
+   "options": "TT Entry",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "idx": 4,
+   "in_list_view": 1,
+   "label": "Title",
+   "read_only": 1
+  },
+  {
+   "default": "Open",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "idx": 5,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Open\nApplied\nRejected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col1",
+   "fieldtype": "Column Break",
+   "idx": 6
+  },
+  {
+   "fieldname": "from_day",
+   "fieldtype": "Int",
+   "idx": 7,
+   "label": "From day",
+   "read_only": 1
+  },
+  {
+   "fieldname": "from_slot",
+   "fieldtype": "Int",
+   "idx": 8,
+   "label": "From slot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "from_room",
+   "fieldtype": "Data",
+   "idx": 9,
+   "label": "From room",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_day",
+   "fieldtype": "Int",
+   "idx": 10,
+   "label": "To day",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_slot",
+   "fieldtype": "Int",
+   "idx": 11,
+   "label": "To slot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_room",
+   "fieldtype": "Data",
+   "idx": 12,
+   "label": "To room",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec2",
+   "fieldtype": "Section Break",
+   "idx": 13
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "idx": 14,
+   "label": "Reason",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "issues",
+   "fieldtype": "Long Text",
+   "idx": 15,
+   "label": "Clashes when requested (JSON)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "idx": 16,
+   "label": "Decided by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "idx": 17,
+   "label": "Decided on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_comment",
+   "fieldtype": "Small Text",
+   "idx": 18,
+   "label": "Decision comment",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-30 19:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Timetable Generator",
+ "name": "TT Change Request",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Timetable Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Timetable Approver"
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Timetable Viewer"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

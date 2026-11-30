@@ -169,7 +169,7 @@ class TimetableIntegration(unittest.TestCase):
 
 		self._import()
 		ov = session.get_overview(self.plan)
-		self.assertEqual(set(ov["badges"]), {"faculty_no_availability", "faculty_in_course_plan", "submitted", "hard_issues", "changes_pending"})
+		self.assertEqual(set(ov["badges"]), {"faculty_no_availability", "faculty_in_course_plan", "submitted", "hard_issues", "changes_pending", "requests_open"})
 		self.assertEqual(ov["badges"]["submitted"], 0)
 		self.assertEqual(session.search(self.plan, "M"), [])  # too short
 		hits = session.search(self.plan, "MA101")
