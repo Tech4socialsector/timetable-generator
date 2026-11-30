@@ -195,6 +195,17 @@ class TimetableIntegration(unittest.TestCase):
 		self.assertEqual(frappe.db.get_value("TT Version", v, "job_id"), kwargs["job_id"])
 		self.assertTrue(kwargs["job_id"].endswith(f"tt_generate||{v}"))  # site-namespaced, ":" becomes "|"
 
+	def test_progress_goes_to_the_version_room(self):
+		from timetable_app.api import scheduler
+
+		with mock.patch.object(frappe, "publish_realtime") as publish:
+			v = self._generate()
+		calls = [c for c in publish.call_args_list if c.args and c.args[0] == scheduler.PROGRESS_EVENT]
+		self.assertTrue(calls)
+		for c in calls:
+			self.assertEqual((c.kwargs.get("doctype"), c.kwargs.get("docname")), ("TT Version", v))
+			self.assertIsNone(c.kwargs.get("room"))  # never the site-wide room
+
 	def test_preferences_switched_off(self):
 		import json
 

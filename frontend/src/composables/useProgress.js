@@ -7,6 +7,10 @@ export function useProgress(versionRef, onDone) {
   const state = ref(null)
   let timer = null
   let socket = null
+  let room = null // the version whose realtime room this page joined
+
+  // Progress is sent only to the version's room; the server checks the user may read the version.
+  const subscribe = () => room && socket?.emit('doc_subscribe', 'TT Version', room)
 
   const handler = (data) => {
     if (data?.version !== versionRef.value) return
@@ -32,7 +36,10 @@ export function useProgress(versionRef, onDone) {
     timer = setInterval(poll, 4000)
     try {
       socket = getSocket()
+      room = versionRef.value
       socket.on('tt_progress', handler)
+      socket.on('connect', subscribe) // rooms are lost on reconnect
+      subscribe()
     } catch {
       socket = null
     }
@@ -41,6 +48,9 @@ export function useProgress(versionRef, onDone) {
     clearInterval(timer)
     timer = null
     socket?.off('tt_progress', handler)
+    socket?.off('connect', subscribe)
+    if (room) socket?.emit('doc_unsubscribe', 'TT Version', room)
+    room = null
   }
   function finish() {
     const v = versionRef.value

@@ -162,7 +162,8 @@ def _progress(version: str, data: dict, commit: bool = True):
 	frappe.db.set_value("TT Version", version, "progress", json.dumps(data, default=str), update_modified=False)
 	if commit:
 		frappe.db.commit()
-	frappe.publish_realtime(PROGRESS_EVENT, data, after_commit=False)
+	# only to the version's room: the realtime server lets a browser join it if the user may read the version
+	frappe.publish_realtime(PROGRESS_EVENT, data, doctype="TT Version", docname=version, after_commit=False)
 
 
 def run_version(version: str):
