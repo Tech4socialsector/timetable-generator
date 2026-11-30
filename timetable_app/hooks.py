@@ -159,6 +159,14 @@ app_license = "mit"
 # ---------------
 # Hook on document methods and events
 
+# School-scoped editing: see timetable_app/school_scope.py
+doc_events = {
+	dt: {"validate": "timetable_app.school_scope.validate", "on_trash": "timetable_app.school_scope.on_trash"}
+	for dt in (
+		"TT Section", "TT Programme", "TT Category", "TT Meeting", "TT Faculty", "TT Programme Master", "TT Cohort", "TT Faculty Master",
+	)
+}
+
 # doc_events = {
 # 	"*": {
 # 		"on_update": "method",
@@ -296,6 +304,20 @@ add_to_apps_screen = [
 		"has_permission": "timetable_app.api.session.has_app_permission",
 	}
 ]
+
+# Campus-wise access: see timetable_app/permissions.py
+permission_query_conditions = {
+	"TT Plan": "timetable_app.permissions.plan_query_conditions",
+	**{dt: "timetable_app.permissions.plan_child_query_conditions" for dt in (
+		"TT Category", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
+	)},
+}
+has_permission = {
+	"TT Plan": "timetable_app.permissions.has_plan_permission",
+	**{dt: "timetable_app.permissions.has_plan_child_permission" for dt in (
+		"TT Category", "TT Entry", "TT Faculty", "TT Meeting", "TT Programme", "TT Room", "TT Section", "TT Term", "TT Version",
+	)},
+}
 
 scheduler_events = {
 	"hourly": ["timetable_app.api.scheduler.mark_stale_runs"],

@@ -50,14 +50,14 @@
    "idx": 4,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Choice type",
+   "label": "Scheduling Type",
    "options": "NONE\nCONSTRAINED\nCOMPLETE\nGROUPED\nVIRTUAL_STAFFED\nVIRTUAL_OPEN"
   },
   {
    "fieldname": "choice_count",
    "fieldtype": "Int",
    "idx": 5,
-   "label": "Choice count"
+   "label": "Scheduling Count"
   },
   {
    "fieldname": "col1",
@@ -87,7 +87,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-18 12:00:00.000000",
+ "modified": "2026-11-30 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Category",
@@ -99,7 +99,6 @@
    "delete": 1,
    "email": 1,
    "export": 1,
-   "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
@@ -112,7 +111,6 @@
    "delete": 1,
    "email": 1,
    "export": 1,
-   "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,

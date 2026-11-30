@@ -92,8 +92,9 @@ export const RULE_LABELS = {
 }
 export const ruleLabel = (r) => RULE_LABELS[r] || r
 
-export const RUN_THEME = { Queued: 'gray', Running: 'blue', Completed: 'green', Failed: 'red', Cancelled: 'orange' }
-export const APPROVAL_THEME = { Draft: 'gray', Submitted: 'blue', Approved: 'green', 'Changes Requested': 'orange', Superseded: 'gray' }
+// brand: blue = done/ok, orange (amber) = in progress or waiting, red = failed
+export const RUN_THEME = { Queued: 'gray', Running: 'orange', Completed: 'blue', Failed: 'red', Cancelled: 'gray' }
+export const APPROVAL_THEME = { Draft: 'gray', Submitted: 'orange', Approved: 'blue', 'Changes Requested': 'red', Superseded: 'gray' }
 
 export function formatDuration(seconds) {
   if (seconds == null) return '—'
@@ -113,8 +114,17 @@ export const ISSUE_LABELS = {
   no_capacity: 'No room capacity given', unknown_faculty: 'Unknown faculty', unknown_category: 'Unknown category', unknown_term: 'Unknown term',
   unknown_program: 'Unknown programme', duplicate_section: 'Duplicate section', duplicate_category: 'Duplicate category', duplicate_room: 'Duplicate room',
   duplicate_faculty: 'Duplicate faculty', no_cohorts: 'No cohorts', no_faculty: 'No faculty', no_sessions: 'No sessions', bad_room: 'Invalid room',
-  bad_faculty: 'Invalid faculty', bad_choice_type: 'Invalid choice type', classroom_capacity: 'Not enough classroom slots', lab_capacity: 'Not enough lab slots',
+  bad_faculty: 'Invalid faculty', bad_choice_type: 'Invalid scheduling type', classroom_capacity: 'Not enough classroom slots', lab_capacity: 'Not enough lab slots',
   too_many_sessions: 'More sessions than days', inconsistent_course: 'Sections differ', empty: 'Missing data', bad_attendee_type: 'Invalid attendee type',
   bad_meeting_slots: 'Invalid meeting slots', bad_term: 'Invalid term', preflight_failed: 'Check failed',
+  // checks against categories and Master Data
+  category_unused: 'Category not used in Course_Plan', category_multi_school: 'Category used by several schools',
+  room_capacity_master: 'More seats than the Room Master', lab_capacity_master: 'Lab bigger than the Room Master',
+  room_attr_master: 'Building or layout not in Room Master', lab_attr_master: 'Lab type, building or layout not in Room Master',
+  room_not_in_master: 'Room not in Room Master', unknown_school: 'School not in Master Data',
+  unknown_programme_master: 'Programme not in Master Data', unknown_cohort: 'Cohort not in Master Data', no_master_data: 'No Master Data for campus',
 }
 export const issueLabel = (c) => ISSUE_LABELS[c] || c
+
+// Sheet names as they appear in the Excel file (internal 'Sections' is the Course_Plan sheet)
+export const sheetLabel = (s) => ({ Sections: 'Course_Plan' })[s] || s

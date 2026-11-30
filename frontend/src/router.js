@@ -2,7 +2,15 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { loadSession, session } from './session'
 
 const routes = [
-  { path: '/', name: 'Plans', component: () => import('./pages/Plans.vue') },
+  {
+    // app-level pages (no plan): plans list and Master Data
+    path: '/',
+    component: () => import('./components/HomeLayout.vue'),
+    children: [
+      { path: '', name: 'Plans', component: () => import('./pages/Plans.vue') },
+      { path: 'master-data/:list?', name: 'MasterData', component: () => import('./pages/MasterData.vue'), props: true },
+    ],
+  },
   {
     path: '/plans/:plan',
     component: () => import('./components/PlanLayout.vue'),
@@ -21,6 +29,8 @@ const routes = [
       { path: 'versions', name: 'Versions', component: () => import('./pages/Versions.vue') },
       { path: 'versions/:version', name: 'Review', component: () => import('./pages/Review.vue'), props: true },
       { path: 'reports', name: 'Reports', component: () => import('./pages/Reports.vue') },
+      // prototype screens that are not built yet
+      { path: 'soon/:screen', name: 'Planned', component: () => import('./pages/Planned.vue'), props: true },
     ],
   },
   { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('./pages/NotFound.vue') },

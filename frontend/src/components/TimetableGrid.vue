@@ -1,45 +1,43 @@
 <template>
   <div class="overflow-x-auto">
-    <table class="w-full min-w-[44rem] table-fixed border-separate border-spacing-0 text-sm">
+    <table class="tt-grid">
       <thead>
         <tr>
-          <th class="sticky left-0 z-10 w-28 border-b border-outline-gray-2 bg-surface-base"></th>
-          <th v-for="d in days" :key="d" class="border-b border-outline-gray-2 bg-surface-base px-2 py-2 text-left font-medium text-ink-gray-7">{{ DAY_LONG[d] || d }}</th>
+          <th class="sticky left-0 z-[2] w-28"><span class="sr-only">Slot</span></th>
+          <th v-for="d in days" :key="d" :class="{ 'text-[var(--tt-faint)]': !regularDays.includes(d) }">{{ DAY_LONG[d] || d }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="s in SLOTS" :key="s">
-          <th class="sticky left-0 z-10 border-b border-r border-outline-gray-1 bg-surface-base px-2 py-2 text-left align-top font-normal">
-            <div class="text-ink-gray-8">{{ slots[s]?.label || `Slot ${s}` }}</div>
-            <div v-if="slots[s]?.start_time" class="text-xs tabular-nums text-ink-gray-5">{{ slots[s].start_time }}–{{ slots[s].end_time }}</div>
-            <Badge v-if="slots[s] && !slots[s].regular" size="sm" class="mt-1" label="non-regular" />
+          <th>
+            <span class="block text-[var(--tt-fg)]">{{ slots[s]?.label || `Slot ${s}` }}</span>
+            <small v-if="slots[s]?.start_time" class="tt-mono">{{ slots[s].start_time }}–{{ slots[s].end_time }}</small>
+            <span v-if="slots[s] && !slots[s].regular" class="tt-pill warn mt-1 !text-[11px]">non-regular</span>
           </th>
-          <td v-for="(d, di) in days" :key="d" class="h-20 border-b border-r border-outline-gray-1 p-1 align-top"
-            :class="[cellClass(di, s), dropTarget === `${di}-${s}` ? 'ring-2 ring-inset ring-outline-gray-4' : '']"
+          <td v-for="(d, di) in days" :key="d" :class="{ off: isOff(di, s), over: dropTarget === `${di}-${s}` }"
             @dragover.prevent="editable && (dropTarget = `${di}-${s}`)" @dragleave="dropTarget = null" @drop.prevent="onDrop(di, s)">
             <!-- dense mode: categories summary -->
             <div v-if="dense" class="flex flex-wrap gap-1">
-              <button v-for="g in grouped(cells[di][s])" :key="g.category" type="button" class="max-w-full truncate rounded px-1.5 py-0.5 text-xs" :style="chipStyle(g.category)"
+              <button v-for="g in grouped(cells[di][s])" :key="g.category" type="button" class="tt-chip dense" :style="chipVars(g.category)"
                 :title="`${g.category}: ${g.items.length} sessions`" @click="emit('pick-category', g.category)">
-                {{ g.category }} <b>{{ g.items.length }}</b>
+                <span class="truncate">{{ g.category }}</span> <b class="tabular-nums">{{ g.items.length }}</b>
               </button>
             </div>
-            <div v-else class="flex flex-col gap-1">
-              <button v-for="e in cells[di][s]" :key="e.name + (e.continued ? '-c' : '')" type="button"
-                class="group rounded border px-1.5 py-1 text-left text-xs leading-tight transition-shadow hover:shadow"
-                :class="[issues[e.name]?.length ? 'ring-2 ring-red-500' : '', e.continued ? 'opacity-60' : '', selected === e.name ? 'outline outline-2 outline-offset-1 outline-gray-700' : '']"
-                :style="cardStyle(e.category)" :draggable="editable && !e.continued" @dragstart="dragging = e" @dragend="dragging = null; dropTarget = null"
+            <div v-else class="flex flex-col gap-1.5">
+              <button v-for="e in cells[di][s]" :key="e.name + (e.continued ? '-c' : '')" type="button" class="tt-chip"
+                :class="{ hardx: issues[e.name]?.length, cont: e.continued, sel: selected === e.name }"
+                :style="chipVars(e.category)" :draggable="editable && !e.continued" @dragstart="dragging = e" @dragend="dragging = null; dropTarget = null"
                 :title="issues[e.name]?.length ? issues[e.name].map((i) => i.message).join('\n') : `${e.course_name}\n${e.room_name || 'No room'}`"
                 @click="emit('open', e)">
-                <div class="flex items-center gap-1 font-semibold">
+                <span class="cc">
                   <span class="truncate">{{ sessionLabel(e) }}</span>
-                  <span v-if="e.is_manual" class="lucide-hand ml-auto size-3 shrink-0" title="Moved by hand" />
-
-                </div>
-                <div class="truncate opacity-90">{{ e.course_name }}</div>
-                <div class="truncate opacity-75">{{ e.room_name || 'No room' }}<span v-if="showFaculty"> · {{ facultyShort(e) }}</span></div>
+                  <span v-if="issues[e.name]?.length" class="lucide-triangle-alert ml-auto size-3.5 shrink-0" aria-label="Clash" />
+                  <span v-else-if="e.is_manual" class="lucide-hand ml-auto size-3 shrink-0" aria-label="Moved by hand" />
+                </span>
+                <span class="cm">{{ e.course_name }}</span>
+                <span class="cm">{{ e.room_name || 'No room' }}<template v-if="showFaculty"> · {{ facultyShort(e) }}</template></span>
               </button>
-              <span v-if="highlightFree && !cells[di][s].length" class="m-auto text-xs text-ink-green-7">free</span>
+              <span v-if="highlightFree && !cells[di][s].length" class="m-auto pt-6 text-[12px] font-medium text-[var(--tt-accent)]">free</span>
             </div>
           </td>
         </tr>
@@ -50,9 +48,8 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { Badge } from 'frappe-ui'
 import { buildCells, sessionLabel } from '@/utils/grid'
-import { cardStyle, chipStyle } from '@/utils/colors'
+import { chipVars } from '@/utils/colors'
 import { DAYS, DAY_LONG, SLOTS_PER_DAY } from '@/utils/timetable'
 
 const props = defineProps({
@@ -76,10 +73,8 @@ const dragging = ref(null)
 const dropTarget = ref(null)
 
 const facultyShort = (e) => e.faculty_ids.map((f) => props.faculty[f] || f.split('@')[0]).join(', ')
-const cellClass = (d, s) => {
-  const regularDays = props.week?.regular_days || DAYS.slice(0, 5)
-  return (props.slots[s] && !props.slots[s].regular) || !regularDays.includes(days.value[d]) ? 'bg-surface-gray-1' : 'bg-surface-base'
-}
+const regularDays = computed(() => props.week?.regular_days || DAYS.slice(0, 5))
+const isOff = (d, s) => (props.slots[s] && !props.slots[s].regular) || !regularDays.value.includes(days.value[d])
 function grouped(list) {
   const m = {}
   for (const e of list) (m[e.category] ||= []).push(e)

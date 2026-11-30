@@ -51,11 +51,13 @@
   },
   {
    "fieldname": "campus",
-   "fieldtype": "Data",
+   "fieldtype": "Link",
    "idx": 2,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Campus"
+   "label": "Campus",
+   "options": "TT Campus",
+   "description": "People with a campus restriction (Settings → Roles & Permissions → Users) see only their campus's plans."
   },
   {
    "fieldname": "academic_year",
@@ -260,7 +262,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-25 13:00:00.000000",
+ "modified": "2026-11-30 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Plan",
@@ -272,7 +274,6 @@
    "delete": 1,
    "email": 1,
    "export": 1,
-   "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
@@ -285,7 +286,6 @@
    "delete": 1,
    "email": 1,
    "export": 1,
-   "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,

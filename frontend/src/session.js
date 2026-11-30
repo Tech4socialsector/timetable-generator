@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
+import { applyAppearance } from './utils/theme'
 
 export const session = reactive({
   loaded: false,
@@ -7,6 +8,8 @@ export const session = reactive({
   full_name: '',
   roles: [],
   is_manager: false,
+  school_access: null, // { view, edit } school codes for school-role holders; null = not limited
+  write_doctypes: [],
   is_approver: false,
   has_access: false,
 })
@@ -16,6 +19,7 @@ export async function loadSession() {
   const boot = window.tt_session
   const data = boot && boot.user ? boot : await call('timetable_app.api.session.get_session')
   Object.assign(session, data, { loaded: true })
+  applyAppearance(session.appearance) // brand colours and font from TT Settings
   return session
 }
 

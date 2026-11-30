@@ -18,7 +18,7 @@
     </DataTable>
   </div>
   <RecordDialog v-model:open="open" doctype="TT Meeting" label="meeting slot" :plan="plan.name" :record="current" :fields="fields" :slots="slots"
-    :defaults="{ term_id: 'FULL', attendee_type: 'BOTH' }" :readonly="!canEdit" @saved="saved" @deleted="saved" />
+    :defaults="{ term_id: 'FULL', attendee_type: 'BOTH' }" :readonly="!canEditRow(current)" @saved="saved" @deleted="saved" />
 </template>
 
 <script setup>
@@ -35,7 +35,7 @@ import { useWeek } from '@/composables/useWeek'
 import { parseInts, slotName } from '@/utils/timetable'
 
 const plan = usePlan()
-const { canEdit, slots } = useEditing()
+const { canEdit, canEditRow, slots } = useEditing('TT Meeting')
 const week = useWeek()
 const attendee = { STUDENT_ONLY: 'Students only', FACULTY_ONLY: 'Faculty only', BOTH: 'Students and faculty' }
 const list = useRecords('TT Meeting', ['program_id', 'term_id', 'attendee_type', 'meeting_slots', 'description'], 'program_id asc')

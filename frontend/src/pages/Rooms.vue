@@ -9,7 +9,7 @@
     </div>
     <DataTable table-key="rooms" :columns="columns" :rows="rows" :loading="list.list.loading" :search-keys="['room_id', 'room_name', 'building', 'lab_type', 'layouts']"
       search-placeholder="Search room, building, lab type, layout" :filters="filters" @row-click="edit">
-      <template #cell-room_type="{ value }"><Badge size="sm" :theme="value === 'LAB' ? 'violet' : value === 'EITHER' ? 'blue' : 'gray'" :label="value" /></template>
+      <template #cell-room_type="{ value }"><Badge size="sm" :theme="value === 'LAB' ? 'blue' : value === 'EITHER' ? 'orange' : 'gray'" :label="value" /></template>
     </DataTable>
   </div>
   <RecordDialog v-model:open="open" doctype="TT Room" label="room" :plan="plan.name" :record="current" :fields="fields" :slots="slots"

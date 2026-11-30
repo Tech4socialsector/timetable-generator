@@ -227,7 +227,7 @@ class ScenarioBuilder:
 			if choice not in CHOICE_TYPES:
 				self.error(
 					"bad_choice_type",
-					f"Category '{cid}' has unknown choice type '{col(r, 'choice_type')}'. "
+					f"Category '{cid}' has unknown Scheduling_Type '{col(r, 'choice_type')}'. "
 					f"Use one of: {', '.join(CHOICE_TYPES)}.",
 					"Categories",
 					cid,

@@ -29,7 +29,8 @@ from timetable_app.engine.scenario_builder import (
 	split_list,
 	text,
 )
-from timetable_app.engine.workbook import INPUT_SHEETS, read_workbook, write_workbook
+from timetable_app.api.master_checks import validate_rows
+from timetable_app.engine.workbook import INPUT_SHEETS, file_sheet_name, read_workbook, to_file_sheets, write_workbook
 
 PLAN_DATA = ["TT Section", "TT Meeting", "TT Faculty", "TT Room", "TT Category", "TT Term", "TT Programme"]
 
@@ -69,11 +70,13 @@ def preview_workbook(file_url: str, plan: str | None = None) -> dict:
 	rows = read_workbook(content)
 	result = ScenarioBuilder(rows, week=plan_week(plan)).build()
 	tt = _timetable_sheet(content)
+	# upload validations: categories, and the plan campus's Master Data
+	issues = [i.as_dict() for i in result.issues] + validate_rows(rows, frappe.db.get_value("TT Plan", plan, "campus") if plan else None)
 	return {
-		"sheets": {s: len(rows.get(s, [])) for s in INPUT_SHEETS},
-		"missing_sheets": [s for s in INPUT_SHEETS if s not in rows],
-		"issues": [i.as_dict() for i in result.issues],
-		"errors": len(result.errors),
+		"sheets": {file_sheet_name(s): len(rows.get(s, [])) for s in INPUT_SHEETS},
+		"missing_sheets": [file_sheet_name(s) for s in INPUT_SHEETS if s not in rows],
+		"issues": issues,
+		"errors": sum(1 for i in issues if i["level"] == "error"),
 		"timetable_rows": sum(1 for r in tt if _is_start(r)),
 	}
 
@@ -96,7 +99,7 @@ def import_workbook(plan: str, file_url: str, import_timetable: int = 0) -> dict
 	rows = read_workbook(content)
 	missing = [s for s in ("Sections", "Faculty", "Rooms", "Categories") if s not in rows]
 	if missing:
-		frappe.throw(_("The workbook is missing these sheets: {0}").format(", ".join(missing)))
+		frappe.throw(_("The workbook is missing these sheets: {0}").format(", ".join(file_sheet_name(s) for s in missing)))
 
 	for dt in PLAN_DATA:
 		frappe.db.delete(dt, {"plan": plan})
@@ -285,7 +288,7 @@ def download_template():
 					  "", "", "", "MADEV", "MADEV_TERM1", "2027-01-18", "2027-05-07", "", "", "SoDev", "", 4, ""]],
 	}  # fmt: skip
 	sheets = {name: (cols, examples.get(name, [])) for name, cols in INPUT_SHEETS.items()}
-	_send("timetable_input_template.xlsx", write_workbook(sheets))
+	_send("timetable_input_template.xlsx", write_workbook(to_file_sheets(sheets)))
 
 
 def plan_sheet_columns(plan: str) -> dict[str, list[str]]:
@@ -308,7 +311,7 @@ def export_inputs(plan: str):
 	for name, cols in plan_sheet_columns(plan).items():
 		data = rows.get(name, [])
 		sheets[name] = (cols, [[r.get(c) for c in cols] for r in data])
-	_send(f"{frappe.scrub(plan)}_inputs.xlsx", write_workbook(sheets))
+	_send(f"{frappe.scrub(plan)}_inputs.xlsx", write_workbook(to_file_sheets(sheets)))
 
 
 # --------------------------------------------------------------------------- plan setup
@@ -340,6 +343,14 @@ def create_plan(plan_name: str, campus: str | None = None, academic_year: str | 
 	return p.name
 
 
+def _category_schools(plan: str) -> dict[str, list[str]]:
+	out: dict[str, set] = {}
+	for r in frappe.get_all("TT Section", filters={"plan": plan}, fields=["category", "school"], limit_page_length=0):
+		if r.category and r.school:
+			out.setdefault(r.category, set()).add(r.school.strip().upper())
+	return {k: sorted(v) for k, v in out.items()}
+
+
 @frappe.whitelist()
 def get_options(plan: str) -> dict:
 	"""Values for pickers in the UI."""
@@ -359,7 +370,9 @@ def get_options(plan: str) -> dict:
 			buildings_layouts["lab_types"].add(r.lab_type)
 		buildings_layouts["layouts"].update(split_list(r.layouts or "", upper=True))
 	return {
-		"programmes": frappe.get_all("TT Programme", filters={"plan": plan}, fields=["program_id", "program_name"], order_by="program_id asc", limit_page_length=0),
+		"programmes": frappe.get_all("TT Programme", filters={"plan": plan}, fields=["program_id", "program_name", "school"], order_by="program_id asc", limit_page_length=0),
+		# schools of the courses using each category, for school-scoped editing in the UI (school_scope.py decides)
+		"category_schools": _category_schools(plan),
 		"terms": frappe.get_all("TT Term", filters={"plan": plan}, fields=["term_id", "start_date", "end_date"], order_by="start_date asc", limit_page_length=0),
 		"categories": frappe.get_all("TT Category", filters={"plan": plan}, fields=["category_id", "category_name", "choice_type"], order_by="category_id asc", limit_page_length=0),
 		"faculty": frappe.get_all("TT Faculty", filters={"plan": plan}, fields=["faculty_id", "faculty_name"], order_by="faculty_name asc", limit_page_length=0),

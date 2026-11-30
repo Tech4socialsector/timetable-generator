@@ -8,14 +8,14 @@
       search-placeholder="Search name, email, programme" :filters="filters" @row-click="edit">
       <template #cell-load="{ row }">
         <span class="inline-flex items-center gap-1.5" :title="`${load(row)} teaching slots of ${available(row)} free`">
-          <span class="h-1.5 w-12 overflow-hidden rounded-full bg-surface-gray-3"><i class="block h-full rounded-full" :class="load(row) > available(row) ? 'bg-red-500' : 'bg-green-500'" :style="{ width: `${Math.min(100, available(row) ? (100 * load(row)) / available(row) : load(row) ? 100 : 0)}%` }" /></span>
+          <span class="h-1.5 w-12 overflow-hidden rounded-full bg-surface-gray-3"><i class="block h-full rounded-full" :class="load(row) > available(row) ? 'bg-red-500' : 'bg-[var(--tt-brand)]'" :style="{ width: `${Math.min(100, available(row) ? (100 * load(row)) / available(row) : load(row) ? 100 : 0)}%` }" /></span>
           <span :class="load(row) > available(row) ? 'font-semibold text-red-700' : 'text-ink-gray-7'">{{ load(row) }}/{{ available(row) }}</span>
         </span>
       </template>
     </DataTable>
   </div>
   <RecordDialog v-model:open="open" doctype="TT Faculty" label="faculty member" :plan="plan.name" :record="current" :fields="fields"
-    :slots="slots" :defaults="newDefaults" :readonly="!canEdit"
+    :slots="slots" :defaults="newDefaults" :readonly="!canEditRow(current)"
     :subtitle-fn="(r) => `${r.faculty_id} · ${load(r)} teaching slots, ${available(r)} free`" @saved="saved" @deleted="saved" />
 </template>
 
@@ -33,7 +33,7 @@ import { useWeek } from '@/composables/useWeek'
 import { DAY_FIELDS, countAvailable, splitList } from '@/utils/timetable'
 
 const plan = usePlan()
-const { canEdit, slots } = useEditing()
+const { canEdit, canEditRow, slots } = useEditing('TT Faculty')
 const week = useWeek()
 const newDefaults = computed(() => Object.fromEntries(DAY_FIELDS.map((f) => [f, week.value.dayFields.includes(f) ? 'ALL' : 'NONE'])))
 const list = useRecords('TT Faculty', ['faculty_id', 'faculty_name', 'program_ids', 'evening', 'remarks', 'user', ...DAY_FIELDS], 'faculty_name asc')

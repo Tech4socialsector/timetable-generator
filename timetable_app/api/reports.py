@@ -10,7 +10,7 @@ from frappe import _
 from timetable_app.api.common import build_context, check_version, entry_dicts, loads, plan_rows
 from timetable_app.engine.checks import free_slots, occupied
 from timetable_app.api.data_io import plan_sheet_columns
-from timetable_app.engine.workbook import write_workbook
+from timetable_app.engine.workbook import to_file_sheets, write_workbook
 
 REPORTS = {
 	"full": "Complete workbook (all reports)",
@@ -132,7 +132,7 @@ def build_report(version: str, report: str) -> tuple[str, bytes]:
 		sheets["Checks"] = (["Kind", "Rule", "Message"], [["Hard", c["rule"], c["message"]] for c in checks] + [["Soft", x["rule"], x["message"]] for x in viol])
 	if report == "with_inputs":
 		rows = plan_rows(v.plan)
-		inputs = {name: (cols, [[r.get(c) for c in cols] for r in rows.get(name, [])]) for name, cols in plan_sheet_columns(v.plan).items()}
+		inputs = to_file_sheets({name: (cols, [[r.get(c) for c in cols] for r in rows.get(name, [])]) for name, cols in plan_sheet_columns(v.plan).items()})
 		sheets = {**inputs, **sheets, "Skeleton_FULL": _grid(entries, labels, lambda e: e["category"], week)}
 
 	name = f"{frappe.scrub(v.plan)}_{frappe.scrub(doc.version_label or version)}_{report}.xlsx"

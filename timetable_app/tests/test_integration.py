@@ -15,7 +15,7 @@ from unittest import mock
 
 import frappe
 
-from timetable_app.engine.workbook import INPUT_SHEETS, read_workbook, write_workbook
+from timetable_app.engine.workbook import INPUT_SHEETS, read_workbook, to_file_sheets, write_workbook
 
 
 def _connect():
@@ -29,11 +29,17 @@ def _connect():
 	return True
 
 
-def _workbook_bytes() -> bytes:
+def _workbook_bytes(file_names: bool = False, extra_cols: dict | None = None) -> bytes:
+	"""Test workbook. Old format (Sections, course_code, choice_type) unless ``file_names`` is set,
+	which writes the new names (Course_Plan, Course_ID, Course_Title, Scheduling_Type, Scheduling_Count)."""
 	from timetable_app.tests.test_engine import rows
 
 	data = rows()
-	return write_workbook({n: (cols, [[r.get(c) for c in cols] for r in data.get(n, [])]) for n, cols in INPUT_SHEETS.items()})
+	sheets = {}
+	for n, cols in INPUT_SHEETS.items():
+		cols = [*(extra_cols or {}).get(n, []), *cols]
+		sheets[n] = (cols, [[r.get(c) for c in cols] for r in data.get(n, [])])
+	return write_workbook(to_file_sheets(sheets) if file_names else sheets)
 
 
 def _run_now(method, **kwargs):
@@ -58,6 +64,8 @@ class TimetableIntegration(unittest.TestCase):
 	def setUp(self):
 		from timetable_app.api import data_io
 
+		if not frappe.db.exists("TT Campus", "Test"):  # plan campus links to TT Campus
+			frappe.get_doc({"doctype": "TT Campus", "campus_name": "Test"}).insert()
 		self.plan = data_io.create_plan(f"_TT Test {frappe.generate_hash(length=6)}", campus="Test", start_date="2027-01-18", end_date="2027-05-08")
 		self.file = frappe.get_doc({"doctype": "File", "file_name": "tt_test.xlsx", "content": _workbook_bytes(), "is_private": 1}).insert()
 		frappe.db.commit()
@@ -98,12 +106,99 @@ class TimetableIntegration(unittest.TestCase):
 
 		pv = data_io.preview_workbook(self.file.file_url)
 		self.assertEqual(pv["errors"], 0)
-		self.assertEqual(pv["sheets"]["Sections"], 2)
+		self.assertEqual(pv["sheets"]["Course_Plan"], 2)
 		res = self._import()
 		self.assertEqual(res["skipped"], [])
 		self.assertEqual(res["counts"]["TT Section"], 2)
 		self.assertEqual(frappe.db.get_value("TT Section", {"plan": self.plan, "course_code": "MA101"}, "section_key"), "MA101__Section_1")
-		self.assertEqual(frappe.db.get_value("TT Section", {"plan": self.plan, "course_code": "MA101"}, "serial_no"), "1_PG")
+
+	def test_old_and_new_column_names(self):
+		"""Old workbooks (Sections, SI no, course_code, choice_type) and new ones (Course_Plan, Course_ID,
+		Course_Title, Scheduling_Type, Scheduling_Count) import to the same records."""
+		from timetable_app.api import data_io
+
+		def load(content):
+			f = frappe.get_doc({"doctype": "File", "file_name": "tt_names.xlsx", "content": content, "is_private": 1}).insert()
+			try:
+				self.assertEqual(data_io.preview_workbook(f.file_url)["missing_sheets"], [])
+				res = data_io.import_workbook(self.plan, f.file_url)
+			finally:
+				frappe.delete_doc("File", f.name, force=1, ignore_permissions=True)
+			self.assertEqual(res["skipped"], [])
+			secs = frappe.get_all("TT Section", filters={"plan": self.plan}, fields=["course_code", "course_name", "category"], order_by="course_code")
+			cats = frappe.get_all("TT Category", filters={"plan": self.plan}, fields=["category_id", "choice_type", "choice_count"], order_by="category_id")
+			return secs, cats
+
+		old = load(_workbook_bytes(extra_cols={"Sections": ["SI no"]}))
+		new = load(_workbook_bytes(file_names=True))
+		self.assertEqual(old, new)
+		self.assertTrue(all(s.course_code and s.course_name for s in new[0]), new[0])
+
+	def test_read_scheduling_columns(self):
+		"""Scheduling_Type / Scheduling_Count and Course_ID / Course_Title are read as the internal names."""
+		content = write_workbook({
+			"Categories": (["Name", "ID", "Scheduling_Type", "Scheduling_Count"], [["Electives", "ELEC1", "GROUPED", 2]]),
+			"Course_Plan": (["Course_ID", "section_number", "Course_Title", "category"], [["DEV101", 1, "Development Theory", "ELEC1"]]),
+		})  # fmt: skip
+		rows = read_workbook(content)
+		self.assertEqual((rows["Categories"][0]["choice_type"], rows["Categories"][0]["choice_count"]), ("GROUPED", 2))
+		self.assertEqual((rows["Sections"][0]["course_code"], rows["Sections"][0]["course_name"]), ("DEV101", "Development Theory"))
+
+	def test_template_uses_new_names(self):
+		from timetable_app.api import data_io
+
+		data_io.download_template()
+		sheets = read_workbook(frappe.local.response.filecontent)
+		self.assertIn("Sections", sheets)  # read back through the Course_Plan alias
+		import openpyxl, io
+
+		wb = openpyxl.load_workbook(io.BytesIO(frappe.local.response.filecontent), read_only=True)
+		self.assertIn("Course_Plan", wb.sheetnames)
+		self.assertNotIn("Sections", wb.sheetnames)
+		plan_head = [c.value for c in next(wb["Course_Plan"].iter_rows(max_row=1))]
+		cat_head = [c.value for c in next(wb["Categories"].iter_rows(max_row=1))]
+		wb.close()
+		self.assertEqual(plan_head[:4], ["Course_ID", "section_number", "Course_Title", "category"])
+		self.assertNotIn("SI no", plan_head)
+		self.assertIn("Scheduling_Type", cat_head)
+		self.assertIn("Scheduling_Count", cat_head)
+		self.assertEqual(sheets["Sections"][0]["course_code"], "DEV101")  # example row lines up with its column
+
+	def test_nav_badges_and_search(self):
+		from timetable_app.api import session
+
+		self._import()
+		ov = session.get_overview(self.plan)
+		self.assertEqual(set(ov["badges"]), {"faculty_no_availability", "submitted", "hard_issues"})
+		self.assertEqual(ov["badges"]["submitted"], 0)
+		self.assertEqual(session.search(self.plan, "M"), [])  # too short
+		hits = session.search(self.plan, "MA101")
+		self.assertTrue(any(h["kind"] == "Course" and h["route"] == "Sections" and h["q"] == "MA101" for h in hits), hits)
+		# a user without a timetable role cannot search a plan
+		frappe.set_user("Guest")
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				session.search(self.plan, "MA101")
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_dashboard(self):
+		from timetable_app.api import session
+
+		self._generate()
+		d = session.get_dashboard(self.plan)
+		self.assertEqual(d["cohorts"], 2)
+		self.assertEqual(d["sessions"], 4)
+		self.assertTrue(d["active"] and d["active"]["entries_count"] > 0)
+		self.assertEqual(len(d["trend"]), 1)
+		self.assertTrue(d["room_use"] and all(0 < r["pct"] <= 100 for r in d["room_use"]), d["room_use"])
+		self.assertTrue(any(a["message"].startswith("Course ") for a in d["activity"]))
+		frappe.set_user("Guest")
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				session.get_dashboard(self.plan)
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_readiness_sets_ready(self):
 		from timetable_app.api import scheduler
@@ -187,7 +282,14 @@ class TimetableIntegration(unittest.TestCase):
 		self._import()
 		rows = plan_rows(self.plan)
 		self.assertTrue(ScenarioBuilder(rows).build().ok)
-		self.assertIn("1_PG", [r.get("SI no") for r in rows["Sections"]])  # every workbook column survives the round trip
+		# the downloaded file uses the new names, drops SI no, and reads back to the same data
+		from timetable_app.api import data_io
+
+		data_io.export_inputs(self.plan)
+		back = read_workbook(frappe.local.response.filecontent)
+		self.assertTrue(ScenarioBuilder(back).build().ok)
+		self.assertEqual(sorted(r["course_code"] for r in back["Sections"]), sorted(r["course_code"] for r in rows["Sections"]))
+		self.assertNotIn("SI no", back["Sections"][0])
 
 	def test_session_and_overview(self):
 		from timetable_app.api import session

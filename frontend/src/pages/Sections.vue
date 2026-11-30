@@ -6,13 +6,13 @@
   <div class="tt-page">
     <PageIntro title="Course list" icon="lucide-book-open" description="Every section to schedule: course, category, faculty, cohorts and the sessions it needs each week. Click a row to edit." />
     <DataTable table-key="sections" :columns="columns" :rows="rows" :loading="list.list.loading"
-      :search-keys="['serial_no', 'course_code', 'course_name', 'faculty_ids', 'required_cohorts', 'optional_cohorts', 'category', 'school', 'remarks']"
-      search-placeholder="Search code, course, faculty, cohort, school" :filters="filters" @row-click="edit">
+      :search-keys="['course_code', 'course_name', 'faculty_ids', 'required_cohorts', 'optional_cohorts', 'category', 'school', 'remarks']"
+      search-placeholder="Search Course ID, title, faculty, cohort, school" :filters="filters" @row-click="edit">
       <template #cell-category="{ value }"><CategoryChip v-if="value" :id="value" /></template>
     </DataTable>
   </div>
   <RecordDialog v-model:open="open" doctype="TT Section" label="section" :plan="plan.name" :record="current" :fields="fields"
-    :slots="slots" :defaults="{ section_number: 1, term_id: 'FULL' }" :readonly="!canEdit"
+    :slots="slots" :defaults="{ section_number: 1, term_id: 'FULL', ...(schoolAccess?.edit.length === 1 ? { school: schoolAccess.edit[0] } : {}) }" :readonly="!canEditRow(current)"
     :subtitle-fn="(r) => `${r.course_name || ''} · section ${r.section_number}`" @saved="saved" @deleted="saved" />
 </template>
 
@@ -32,23 +32,22 @@ import { download } from '@/utils/api'
 import { slotName, splitList } from '@/utils/timetable'
 
 const plan = usePlan()
-const { canEdit, slots } = useEditing()
+const { canEdit, canEditRow, schoolAccess, slots } = useEditing('TT Section')
 const week = useWeek()
 const slotTitle = (n) => slotName(n, week.value.slots, week.value.slots_per_day, week.value.days)
-const F = ['serial_no', 'course_code', 'section_number', 'course_name', 'category', 'faculty_ids', 'theory_durations', 'lab_durations', 'required_room_capacity',
+const F = ['course_code', 'section_number', 'course_name', 'category', 'faculty_ids', 'theory_durations', 'lab_durations', 'required_room_capacity',
   'required_lab_type', 'required_cohorts', 'optional_cohorts', 'allowed_slots', 'allowed_days', 'preferred_slot', 'program_ids', 'term_id',
   'start_date', 'end_date', 'preferred_theory_buildings', 'preferred_theory_layouts', 'preferred_lab_buildings', 'preferred_lab_layouts',
   'school', 'credits', 'group_name', 'remarks']
 const list = useRecords('TT Section', F, 'course_code asc, section_number asc')
 const rows = computed(() => list.data || [])
 const opt = computed(() => plan.options.data || {})
-// All columns of the workbook's Sections sheet, in the same order. The first four stay pinned.
+// All columns of the workbook's Course_Plan sheet, in the same order. The first four stay pinned.
 const columns = [
-  { key: 'serial_no', label: 'SI no', width: 4.5, sticky: true, class: 'text-ink-gray-5' },
-  { key: 'course_code', label: 'Code', width: 7.5, sticky: true, class: 'font-medium text-ink-gray-9' },
+  { key: 'course_code', label: 'Course ID', width: 7.5, sticky: true, class: 'font-medium text-ink-gray-9' },
   { key: 'section_number', label: 'Sec', width: 4.5, sticky: true, align: 'right' },
-  { key: 'course_name', label: 'Course', width: 16, sticky: true },
-  { key: 'category', label: 'Category', width: 12, essential: true },
+  { key: 'course_name', label: 'Course title', width: 16, sticky: true },
+  { key: 'category', label: 'Category', width: 12, sticky: true },
   { key: 'faculty_ids', label: 'Faculty', width: 15, type: 'chips', essential: true },
   { key: 'theory_durations', label: 'Theory', width: 5.5, essential: true },
   { key: 'lab_durations', label: 'Lab', width: 4.5, essential: true },
@@ -78,16 +77,15 @@ const filters = computed(() => [
   { key: 'school', label: 'School', options: uniq('school') },
 ])
 const fields = computed(() => [
-  { group: 'Course', fieldname: 'course_code', label: 'Course code', reqd: true },
+  { group: 'Course', fieldname: 'course_code', label: 'Course ID', reqd: true },
   { group: 'Course', fieldname: 'section_number', label: 'Section number', type: 'int', reqd: true },
-  { group: 'Course', fieldname: 'course_name', label: 'Course name', full: true },
+  { group: 'Course', fieldname: 'course_name', label: 'Course title', full: true },
   { group: 'Course', fieldname: 'category', label: 'Category', type: 'select', reqd: true, options: (opt.value.categories || []).map((c) => ({ label: `${c.category_name} (${c.choice_type})`, value: c.category_id })) },
   { group: 'Course', fieldname: 'term_id', label: 'Term', type: 'select', options: [{ label: 'Full semester', value: 'FULL' }, ...(opt.value.terms || []).map((t) => ({ label: t.term_id, value: t.term_id }))] },
   { group: 'Course', fieldname: 'program_ids', label: 'Programmes', type: 'tags', case: 'upper', options: () => (opt.value.programmes || []).map((p) => ({ label: p.program_name, value: p.program_id })) },
   { group: 'Course', fieldname: 'school', label: 'School' },
   { group: 'Course', fieldname: 'credits', label: 'Credits', type: 'float' },
   { group: 'Course', fieldname: 'group_name', label: 'Group' },
-  { group: 'Course', fieldname: 'serial_no', label: 'SI no', description: 'Row reference from the workbook.' },
   { group: 'Teaching', fieldname: 'faculty_ids', label: 'Faculty', type: 'tags', case: 'lower', options: () => (opt.value.faculty || []).map((f) => ({ label: `${f.faculty_name} (${f.faculty_id})`, value: f.faculty_id })) },
   { group: 'Teaching', fieldname: 'required_cohorts', label: 'Cohorts', type: 'tags', case: 'upper', options: () => opt.value.cohorts || [], description: 'Student groups that must not clash. Use ALL for every cohort.' },
   { group: 'Teaching', fieldname: 'optional_cohorts', label: 'Optional cohorts', type: 'tags', case: 'upper', options: () => opt.value.cohorts || [] },

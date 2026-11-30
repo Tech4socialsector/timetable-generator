@@ -20,6 +20,7 @@ from timetable_app.api.common import (
 	plan_rows,
 	require_manager,
 )
+from timetable_app.api.master_checks import validate_rows
 from timetable_app.engine import runner
 from timetable_app.engine.checks import check_entries
 from timetable_app.engine.preflight import run_preflight
@@ -70,6 +71,7 @@ def check_readiness(plan: str) -> dict:
 			"faculty": len(sc.faculty),
 			"rooms": len(sc.locations),
 		}
+	issues += validate_rows(plan_rows(plan), frappe.db.get_value("TT Plan", plan, "campus"))
 	errors = sum(1 for i in issues if i["level"] == "error")
 	warnings = sum(1 for i in issues if i["level"] == "warning")
 	payload = {

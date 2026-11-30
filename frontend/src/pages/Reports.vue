@@ -34,7 +34,7 @@
           <tbody>
             <tr v-for="s in week.slots_per_day" :key="s">
               <th class="pr-2 text-left font-normal text-ink-gray-5">{{ slots[s - 1]?.label || `Slot ${s - 1}` }}</th>
-              <td v-for="(d, di) in week.days" :key="d" class="h-7 w-20 rounded text-center" :class="free.data.includes(di * week.slots_per_day + s - 1) ? 'bg-green-100 text-green-900' : 'bg-surface-gray-2 text-ink-gray-4'">
+              <td v-for="(d, di) in week.days" :key="d" class="h-7 w-20 rounded text-center" :class="free.data.includes(di * week.slots_per_day + s - 1) ? 'bg-[var(--tt-accent-soft)] text-[var(--tt-accent-strong)]' : 'bg-surface-gray-2 text-ink-gray-4'">
                 {{ free.data.includes(di * week.slots_per_day + s - 1) ? 'free' : 'busy' }}
               </td>
             </tr>

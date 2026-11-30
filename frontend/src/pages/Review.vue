@@ -10,32 +10,42 @@
 
   <div v-if="ver.loading && !v" class="flex justify-center py-20"><Spinner class="size-6" /></div>
   <div v-else-if="ver.error" class="p-6"><ErrorMessage :message="ver.error" /></div>
-  <div v-else-if="v && v.run_status !== 'Completed'" class="mx-auto max-w-3xl space-y-4 p-6">
+  <div v-else-if="v && v.run_status !== 'Completed'" class="tt-view"><div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
     <Alert :theme="v.run_status === 'Failed' ? 'red' : v.run_status === 'Cancelled' ? 'amber' : 'blue'"
       :title="v.run_status === 'Failed' ? 'Generation failed' : v.run_status === 'Cancelled' ? 'Generation was cancelled' : 'Generation in progress'"
       :description="(v.error || '').split('\n')[0] || 'Follow progress on the Check & generate page.'"
       :primary-action="{ label: 'Check & generate', onClick: () => router.push({ name: 'Generate', params: { plan: plan.name } }) }" />
-    <details v-if="v.error" class="rounded border border-outline-gray-2 p-3 text-xs"><summary class="cursor-pointer text-ink-gray-6">Technical details</summary><pre class="mt-2 whitespace-pre-wrap">{{ v.error }}</pre></details>
-  </div>
+    <details v-if="v.error" class="tt-card !p-3 text-xs"><summary class="cursor-pointer text-[var(--tt-muted)]">Technical details</summary><pre class="mt-2 whitespace-pre-wrap">{{ v.error }}</pre></details>
+  </div></div>
 
-  <div v-else-if="v" class="space-y-4 p-6">
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
-      <StatCard label="Sessions" :value="v.entries_count" icon="lucide-calendar-days" />
-      <StatCard label="Hard issues" :value="v.hard_issues" icon="lucide-octagon-alert" :tone="v.hard_issues ? 'red' : 'green'" :hint="v.hard_issues ? 'Clashes that break a rule' : 'Every hard rule is met'" />
-      <StatCard label="Preference misses" :value="v.soft_issues" icon="lucide-thumbs-down" :tone="v.soft_issues ? 'amber' : 'gray'" />
-      <StatCard label="Penalty" :value="v.source === 'Imported' ? '—' : formatNumber(v.objective)" icon="lucide-gauge" hint="Lower is better" />
-      <StatCard label="Run time" :value="v.source === 'Imported' ? 'Imported' : formatDuration(v.wall_time)" icon="lucide-timer" :hint="v.solver_status && v.source !== 'Imported' ? v.solver_status.toLowerCase() : ''" />
+  <div v-else-if="v" class="tt-view">
+    <div class="tt-ph">
+      <div class="min-w-0">
+        <h1>Review &amp; adjust</h1>
+        <p>{{ v.version_label }} · {{ v.source }}. {{ v.editable ? 'Drag a session to another slot, or click it to choose a slot and room.' : 'This version is read only.' }}</p>
+      </div>
+    </div>
+    <div class="tt-tiles">
+      <div class="tt-tile"><span>Sessions</span><b>{{ v.entries_count }}</b><small>placed in the week</small></div>
+      <div class="tt-tile" :class="{ '!border-[var(--tt-bad)]': v.hard_issues }"><span>Hard issues</span>
+        <b :class="{ 'text-[var(--tt-bad)]': v.hard_issues }">{{ v.hard_issues }}</b><small>{{ v.hard_issues ? 'Clashes that break a rule' : 'Every hard rule is met' }}</small></div>
+      <div class="tt-tile" :class="{ '!border-[var(--tt-brand-2)]': v.soft_issues }"><span>Preference misses</span>
+        <b :class="{ 'text-[var(--tt-warn)]': v.soft_issues }">{{ v.soft_issues }}</b><small :class="{ warn: v.soft_issues }">{{ v.soft_issues ? 'Soft rules not met' : 'All preferences met' }}</small></div>
+      <div class="tt-tile"><span>Penalty</span><b>{{ v.source === 'Imported' ? '—' : formatNumber(v.objective) }}</b><small>Lower is better</small></div>
+      <div class="tt-tile"><span>Run time</span><b>{{ v.source === 'Imported' ? 'Imported' : formatDuration(v.wall_time) }}</b><small>{{ v.solver_status && v.source !== 'Imported' ? v.solver_status.toLowerCase() : '\u00a0' }}</small></div>
     </div>
 
-    <div class="flex flex-col gap-4 xl:flex-row">
-      <div class="min-w-0 flex-1 overflow-hidden rounded-xl border border-outline-gray-2 bg-surface-base">
-        <div class="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 px-3 py-2.5">
-          <TabButtons v-model="view" :options="VIEWS" />
+    <div class="flex flex-col gap-5 xl:flex-row xl:items-start">
+      <div class="min-w-0 flex-1 overflow-hidden rounded-[10px] border border-[var(--tt-line)] bg-[var(--tt-surface)]">
+        <div class="flex flex-wrap items-center gap-2.5 border-b border-[var(--tt-line)] px-4 py-3">
+          <div class="tt-seg" role="group" aria-label="View by">
+            <button v-for="o in VIEWS" :key="o.value" type="button" :aria-pressed="view === o.value" @click="view = o.value">{{ o.label }}</button>
+          </div>
           <Combobox v-if="view !== 'all'" v-model="value" class="w-64" :options="valueOptions" :placeholder="`Choose ${viewLabel.toLowerCase()}`" />
           <Select v-model="term" :options="termOptions" placeholder="All terms" />
           <TextInput v-if="view === 'all'" v-model="search" type="search" placeholder="Course, faculty, room" class="w-56" :debounce="200" />
           <div class="ml-auto flex items-center gap-2">
-            <span class="text-sm tabular-nums text-ink-gray-5">{{ shown.length }} sessions</span>
+            <span class="tt-pill acc tabular-nums">{{ shown.length }} sessions</span>
             <Button :icon="showIssues ? 'lucide-panel-right-close' : 'lucide-panel-right-open'" :label="showIssues ? 'Hide issues' : 'Show issues'" variant="ghost" @click="showIssues = !showIssues" />
           </div>
         </div>
@@ -45,48 +55,55 @@
         <TimetableGrid v-else :entries="shown" :slots="v.slots" :week="v.week" :issues="byEntry" :faculty="data?.faculty || {}"
           :dense="view === 'all' && !search" :editable="v.editable" :highlight-free="['cohort', 'faculty', 'room'].includes(view)"
           :show-faculty="view !== 'faculty'" :selected="selected?.name" @open="openEntry" @drop="onDrop" @pick-category="(c) => { view = 'category'; setTimeout(() => (value = c)) }" />
-        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-outline-gray-1 px-4 py-2.5 text-xs text-ink-gray-5">
-          <span class="flex items-center gap-1.5"><i class="inline-block size-3 rounded ring-2 ring-red-500" /> clash</span>
-          <span class="flex items-center gap-1.5"><span class="lucide-hand size-3" /> moved by hand</span>
-          <span class="flex items-center gap-1.5"><i class="inline-block size-3 rounded bg-surface-gray-2" /> non-regular slot</span>
-          <span v-if="['cohort', 'faculty', 'room'].includes(view)" class="flex items-center gap-1.5 text-green-700">free = nothing scheduled</span>
+        <div class="tt-legend border-t border-[var(--tt-line)] px-4 py-3">
+          <span><i class="!border-2 !border-[var(--tt-bad)] bg-[var(--tt-bad-soft)]" /> clash</span>
+          <span><span class="lucide-hand size-3.5" aria-hidden="true" /> moved by hand</span>
+          <span><i style="background: repeating-linear-gradient(135deg, var(--tt-surface-2) 0 3px, var(--tt-line) 3px 4px)" /> non-regular slot or day</span>
+          <span v-if="['cohort', 'faculty', 'room'].includes(view)" class="font-medium text-[var(--tt-accent)]">free = nothing scheduled</span>
           <span class="ml-auto">{{ v.editable ? 'Click a session to move it, or drag it to another slot.' : view === 'all' && !search ? 'Skeleton view: categories per slot. Click one to see its sessions.' : 'Read only.' }}</span>
         </div>
       </div>
 
       <aside v-if="showIssues" class="w-full shrink-0 space-y-3 xl:w-96">
-        <div class="overflow-hidden rounded-xl border border-outline-gray-2 bg-surface-base">
-          <div class="border-b border-outline-gray-1 p-2">
-            <TabButtons v-model="issueTab" :options="[{ label: `Hard issues (${checks.length})`, value: 'hard' }, { label: `Preferences (${violations.length})`, value: 'soft' }]" />
+        <div class="overflow-hidden rounded-[10px] border border-[var(--tt-line)] bg-[var(--tt-surface)] text-[var(--tt-fg)]">
+          <div class="flex border-b border-[var(--tt-line)]" role="tablist" aria-label="Issues">
+            <button v-for="t in [{ label: 'Hard issues', n: checks.length, value: 'hard' }, { label: 'Preferences', n: violations.length, value: 'soft' }]" :key="t.value"
+              type="button" role="tab" :aria-selected="issueTab === t.value"
+              class="-mb-px flex min-h-11 flex-1 items-center justify-center gap-2 border-b-2 border-transparent text-[13.5px] font-medium text-[var(--tt-muted)] hover:text-[var(--tt-fg)] aria-selected:border-[var(--tt-accent)] aria-selected:text-[var(--tt-accent-strong)]"
+              @click="issueTab = t.value">
+              {{ t.label }} <span class="tt-pill !px-1.5 tabular-nums" :class="t.n ? (t.value === 'hard' ? 'bad' : 'warn') : ''">{{ t.n }}</span>
+            </button>
           </div>
-          <div v-if="ruleChips.length > 1" class="flex flex-wrap gap-1.5 border-b border-outline-gray-1 p-2.5">
-            <button v-for="c in ruleChips" :key="c.value" type="button" class="rounded-full border px-2.5 py-0.5 text-xs transition"
-              :class="(ruleFilter || '__all') === c.value ? 'border-transparent bg-surface-gray-9 text-white' : 'border-outline-gray-2 text-ink-gray-7 hover:bg-surface-gray-2'"
-              @click="ruleFilter = c.value === '__all' ? null : c.value">{{ c.label }}</button>
+          <div v-if="ruleChips.length > 2" class="flex flex-wrap gap-1.5 border-b border-[var(--tt-line-soft)] p-3">
+            <button v-for="c in ruleChips" :key="c.value" type="button" class="tt-fchip" :aria-pressed="(ruleFilter || '__all') === c.value"
+              @click="ruleFilter = c.value === '__all' ? null : c.value">{{ c.label }}<span class="n">{{ c.n }}</span></button>
           </div>
-          <ul class="max-h-[60vh] divide-y divide-outline-gray-1 overflow-y-auto text-sm">
-            <li v-if="!issueList.length" class="flex flex-col items-center gap-2 p-8 text-center text-ink-gray-5">
-              <span class="lucide-circle-check-big size-6 text-green-600" />
+          <ul class="flex max-h-[60vh] flex-col gap-2 overflow-y-auto p-3">
+            <li v-if="!issueList.length" class="tt-issue ok justify-center py-6 text-center">
+              <span class="lucide-circle-check-big size-[18px] shrink-0" aria-hidden="true" />
               {{ issueTab === 'hard' ? 'No clashes. Every hard rule is satisfied.' : 'No preference misses.' }}
             </li>
             <li v-for="(i, n) in issueList.slice(0, issueLimit)" :key="n">
-              <button type="button" class="flex w-full gap-2.5 px-3 py-2.5 text-left hover:bg-surface-gray-1" @click="focusIssue(i)">
-                <span :class="issueTab === 'hard' ? 'lucide-circle-x text-red-600' : 'lucide-circle-alert text-amber-600'" class="mt-0.5 size-4 shrink-0" />
+              <button type="button" class="tt-issue w-full text-left hover:brightness-[.97]" :class="issueTab" @click="focusIssue(i)">
+                <span :class="issueTab === 'hard' ? 'lucide-circle-x' : 'lucide-circle-alert'" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span class="min-w-0">
-                  <span class="block text-xs font-medium" :class="issueTab === 'hard' ? 'text-red-700' : 'text-amber-800'">{{ ruleLabel(i.rule) }}</span>
-                  <span class="block text-ink-gray-8">{{ i.message }}</span>
+                  <b class="block text-[12.5px] font-semibold">{{ ruleLabel(i.rule) }}</b>
+                  <span class="block text-[var(--tt-fg)]">{{ i.message }}</span>
                 </span>
               </button>
             </li>
-            <li v-if="issueList.length > issueLimit" class="p-2 text-center"><Button size="sm" label="Show more" @click="issueLimit += 100" /></li>
+            <li v-if="issueList.length > issueLimit" class="text-center"><button type="button" class="tt-btn sm" @click="issueLimit += 100">Show more</button></li>
           </ul>
-          <div class="border-t border-outline-gray-1 p-2">
-            <Button class="w-full" icon-left="lucide-refresh-cw" label="Re-run checks" :loading="rechecking" @click="recheck" />
+          <div class="border-t border-[var(--tt-line)] p-3">
+            <button type="button" class="tt-btn w-full" :disabled="rechecking" @click="recheck">
+              <span class="lucide-refresh-cw size-4" :class="{ 'animate-spin': rechecking }" aria-hidden="true" /> Re-run checks
+            </button>
           </div>
         </div>
-        <div v-if="v.notes || v.review_comment" class="space-y-2 rounded-xl border border-outline-gray-2 bg-surface-base p-4 text-sm">
-          <div v-if="v.notes"><div class="text-xs font-medium text-ink-gray-5">Notes</div>{{ v.notes }}</div>
-          <div v-if="v.review_comment"><div class="text-xs font-medium text-ink-gray-5">Reviewer comment</div>{{ v.review_comment }}</div>
+        <div v-if="v.notes || v.review_comment" class="tt-card !gap-3 text-[13.5px]">
+          <div v-if="v.notes"><div class="text-[12px] font-semibold uppercase tracking-[.06em] text-[var(--tt-muted)]">Notes</div>{{ v.notes }}</div>
+          <div v-if="v.review_comment" class="tt-issue soft"><span class="lucide-message-square-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span><b class="block text-[12.5px]">Reviewer comment</b><span class="text-[var(--tt-fg)]">{{ v.review_comment }}</span></span></div>
         </div>
       </aside>
     </div>
@@ -99,11 +116,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Alert, Badge, Button, Combobox, Dropdown, ErrorMessage, Select, Spinner, TabButtons, TextInput, call, createResource, dialog, toast } from 'frappe-ui'
+import { Alert, Badge, Button, Combobox, Dropdown, ErrorMessage, Select, Spinner, TextInput, call, createResource, dialog, toast } from 'frappe-ui'
 import EmptyState from '@/components/EmptyState.vue'
 import EntryDialog from '@/components/EntryDialog.vue'
 import PageHead from '@/components/PageHead.vue'
-import StatCard from '@/components/StatCard.vue'
 import TimetableGrid from '@/components/TimetableGrid.vue'
 import { usePlan } from '@/composables/usePlan'
 import { useVersionActions } from '@/composables/useVersionActions'
@@ -166,7 +182,7 @@ watch(issueTab, () => ((ruleFilter.value = null), (issueLimit.value = 100)))
 const ruleChips = computed(() => {
   const list = issueTab.value === 'hard' ? checks.value : violations.value
   const counts = list.reduce((m, i) => ((m[i.rule] = (m[i.rule] || 0) + 1), m), {})
-  return [{ label: `All ${list.length}`, value: '__all' }, ...Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([r, n]) => ({ label: `${ruleLabel(r)} ${n}`, value: r }))]
+  return [{ label: 'All', n: list.length, value: '__all' }, ...Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([r, n]) => ({ label: ruleLabel(r), n, value: r }))]
 })
 const showIssues = ref(true)
 const setTimeout = window.setTimeout.bind(window)

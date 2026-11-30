@@ -27,6 +27,11 @@ export function providePlan(planRef) {
   return ctx
 }
 
+// For components used both inside and outside a plan (side menu, top bar, record editor)
+export function useOptionalPlan() {
+  return inject(KEY, null)
+}
+
 export function usePlan() {
   const ctx = inject(KEY)
   if (!ctx) throw new Error('usePlan() used outside PlanLayout')

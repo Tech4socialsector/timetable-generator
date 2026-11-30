@@ -34,7 +34,7 @@
       </div>
       <div v-if="readiness" class="mt-4 space-y-4">
         <div class="flex flex-wrap items-center gap-3 text-sm">
-          <Badge :theme="readiness.ok ? 'green' : 'red'" size="lg" :label="readiness.ok ? 'Ready to generate' : `${readiness.errors} blocking problems`" />
+          <Badge :theme="readiness.ok ? 'blue' : 'red'" size="lg" :label="readiness.ok ? 'Ready to generate' : `${readiness.errors} blocking problems`" />
           <span v-if="readiness.stats?.sessions" class="text-ink-gray-6">{{ readiness.stats.sessions }} sessions · {{ readiness.stats.sections }} sections · {{ readiness.stats.cohorts }} cohorts · {{ readiness.stats.faculty }} faculty · {{ readiness.stats.rooms }} rooms</span>
           <span class="text-ink-gray-5">Checked {{ timeAgo(readiness.checked_on) }}</span>
         </div>

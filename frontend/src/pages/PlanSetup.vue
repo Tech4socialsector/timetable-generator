@@ -9,7 +9,8 @@
       <h2 class="font-medium text-ink-gray-8">Plan</h2>
       <div class="grid gap-4 sm:grid-cols-3">
         <TextInput :model-value="doc.plan_name" label="Plan name" disabled />
-        <TextInput v-model="doc.campus" label="Campus" :disabled="!canEdit" />
+        <Select v-model="doc.campus" class="w-full" label="Campus" :options="campusOptions" :disabled="!canEdit" placeholder="Choose a campus"
+          description="People limited to a campus see only its plans." />
         <TextInput v-model="doc.academic_year" label="Academic year" :disabled="!canEdit" />
         <TextInput v-model="doc.start_date" type="date" label="Semester starts" :disabled="!canEdit" />
         <TextInput v-model="doc.end_date" type="date" label="Semester ends" :disabled="!canEdit" />
@@ -30,7 +31,7 @@
           <div class="mb-1.5 text-xs text-ink-gray-5">Teaching days</div>
           <div class="flex flex-wrap gap-1.5">
             <button v-for="d in ALL_DAYS" :key="d" type="button" :disabled="!canEdit" class="rounded-md border px-3 py-1 text-sm transition"
-              :class="days.includes(d) ? 'border-transparent bg-surface-gray-9 text-white' : 'border-outline-gray-2 text-ink-gray-6 hover:bg-surface-gray-2'"
+              :class="days.includes(d) ? 'border-[var(--tt-accent)] bg-[var(--tt-accent-soft)] font-medium text-[var(--tt-accent)]' : 'border-[var(--tt-line)] text-[var(--tt-muted)] hover:bg-[var(--tt-surface-2)]'"
               :aria-pressed="days.includes(d)" @click="toggleDay(d)">{{ d }}</button>
           </div>
         </div>
@@ -38,7 +39,7 @@
           <div class="mb-1.5 text-xs text-ink-gray-5">Regular days</div>
           <div class="flex flex-wrap gap-1.5">
             <button v-for="d in days" :key="d" type="button" :disabled="!canEdit" class="rounded-md border px-3 py-1 text-sm transition"
-              :class="regularDays.includes(d) ? 'border-transparent bg-green-600 text-white' : 'border-outline-gray-2 text-ink-gray-6 hover:bg-surface-gray-2'"
+              :class="regularDays.includes(d) ? 'border-transparent bg-[var(--tt-accent)] font-medium text-white' : 'border-[var(--tt-line)] text-[var(--tt-muted)] hover:bg-[var(--tt-surface-2)]'"
               :aria-pressed="regularDays.includes(d)" @click="toggleRegularDay(d)">{{ d }}</button>
           </div>
         </div>
@@ -104,7 +105,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { Alert, Button, Checkbox, Spinner, TextInput, call, toast } from 'frappe-ui'
+import { Alert, Button, Checkbox, Select, Spinner, TextInput, call, createResource, toast } from 'frappe-ui'
 import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
@@ -118,6 +119,12 @@ import { ALL_DAYS } from '@/utils/timetable'
 const plan = usePlan()
 const { canEdit } = useEditing()
 const doc = ref(null)
+const campusList = createResource({ url: 'timetable_app.api.master_data.get_summary', method: 'GET', auto: true, onError: () => {} })
+const campusOptions = computed(() => {
+  const list = [...(campusList.data?.campuses || [])]
+  if (doc.value?.campus && !list.includes(doc.value.campus)) list.push(doc.value.campus)
+  return list.map((c) => ({ label: c, value: c }))
+})
 const saving = ref(false)
 const terms = useRecords('TT Term', ['term_id', 'start_date', 'end_date'], 'start_date asc')
 const progs = useRecords('TT Programme', ['program_id', 'program_name', 'school'], 'program_id asc')

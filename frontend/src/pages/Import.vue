@@ -9,7 +9,7 @@
     <section class="rounded-xl border border-outline-gray-2 bg-surface-base p-5">
       <h2 class="font-medium text-ink-gray-8">1. Upload the planning workbook</h2>
       <p class="mt-1 text-sm text-ink-gray-5">
-        An .xlsx file with the sheets <b>Programs, Terms, Categories, Rooms, Faculty, Meeting Slots</b> and <b>Sections</b> (the same format the command-line generator uses).
+        An .xlsx file with the sheets <b>Programs, Terms, Categories, Rooms, Faculty, Meeting Slots</b> and <b>Course_Plan</b>. Older workbooks with a <b>Sections</b> sheet and the old column names still work.
         If it also has a <b>Timetable</b> sheet, that timetable can be imported as a version.
       </p>
       <FileUploader class="mt-4" file-types=".xlsx" :validate-file="validate" @success="onUploaded">

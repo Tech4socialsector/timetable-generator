@@ -1,19 +1,25 @@
-// Category / programme colours: soft background + readable text, light and dark friendly enough.
-const PALETTE = [
-  ['#dbeafe', '#1e40af'], ['#dcfce7', '#166534'], ['#fef3c7', '#92400e'], ['#ede9fe', '#5b21b6'], ['#fce7f3', '#9d174d'],
-  ['#ccfbf1', '#115e59'], ['#ffedd5', '#9a3412'], ['#cffafe', '#155e75'], ['#fee2e2', '#991b1b'], ['#e0e7ff', '#3730a3'],
-  ['#ecfccb', '#3f6212'], ['#f3e8ff', '#6b21a8'],
-]
+// Category / programme colours. Each key maps to one of eight muted palette entries defined as
+// CSS variables in index.css (--tt-c1…c8, with dark-mode values), so text stays readable in both themes.
+const COUNT = 8
 export function colorIndex(key) {
   let h = 0
   for (const ch of String(key || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return h % PALETTE.length
+  return h % COUNT
+}
+const vars = (key) => {
+  const n = colorIndex(key) + 1
+  return { bg: `var(--tt-c${n}-bg)`, bd: `var(--tt-c${n}-bd)`, fg: `var(--tt-c${n}-fg)` }
 }
 export function chipStyle(key) {
-  const [bg, fg] = PALETTE[colorIndex(key)]
-  return { backgroundColor: bg, color: fg }
+  const c = vars(key)
+  return { backgroundColor: c.bg, color: c.fg }
 }
 export function cardStyle(key) {
-  const [bg, fg] = PALETTE[colorIndex(key)]
-  return { backgroundColor: bg, color: fg, borderColor: fg + '33' }
+  const c = vars(key)
+  return { backgroundColor: c.bg, color: c.fg, borderColor: c.bd }
+}
+// for .tt-chip: sets --c-bg/--c-bd/--c-fg so state classes (clash) can override them
+export function chipVars(key) {
+  const c = vars(key)
+  return { '--c-bg': c.bg, '--c-bd': c.bd, '--c-fg': c.fg }
 }

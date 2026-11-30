@@ -19,7 +19,7 @@
               type="button"
               :disabled="disabled"
               class="h-8 w-full rounded border text-xs transition-colors"
-              :class="grid[di][s] ? 'border-transparent bg-green-600 text-white hover:bg-green-700' : 'border-outline-gray-2 bg-surface-base text-ink-gray-4 hover:bg-surface-gray-2'"
+              :class="grid[di][s] ? 'border-transparent bg-[var(--tt-accent)] text-white hover:bg-[var(--tt-accent-strong)]' : 'border-outline-gray-2 bg-surface-base text-ink-gray-4 hover:bg-surface-gray-2'"
               :aria-pressed="grid[di][s]"
               :aria-label="`${d} ${slotLabel(s)}: ${grid[di][s] ? 'available' : 'unavailable'}`"
               @click="toggle(di, s)"

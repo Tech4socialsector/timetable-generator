@@ -9,3 +9,9 @@ export function timeAgo(value) {
   return t.toLocaleDateString()
 }
 export const formatDateTime = (v) => (v ? new Date(String(v).replace(' ', 'T')).toLocaleString() : '—')
+
+// '6:30:00' (Frappe Time) -> '06:30'
+export const hhmm = (t) => {
+  const [h, m] = String(t || '').split(':')
+  return h && m ? `${h.padStart(2, '0')}:${m.slice(0, 2)}` : ''
+}

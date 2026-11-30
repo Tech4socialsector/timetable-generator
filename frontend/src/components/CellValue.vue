@@ -6,12 +6,12 @@
   </span>
   <span v-else-if="type === 'day'" class="flex items-center gap-2" :title="`${value}`">
     <span class="flex gap-0.5">
-      <i v-for="(on, s) in parseDay(value, false, spd)" :key="s" class="block h-3.5 w-1.5 rounded-sm" :class="on ? 'bg-green-500' : 'bg-surface-gray-3'" />
+      <i v-for="(on, s) in parseDay(value, false, spd)" :key="s" class="block h-3.5 w-1.5 rounded-sm" :class="on ? 'bg-[var(--tt-brand)]' : 'bg-surface-gray-3'" />
     </span>
     <span class="truncate text-xs text-ink-gray-6">{{ value }}</span>
   </span>
   <span v-else-if="type === 'check'">
-    <span v-if="value" class="lucide-check size-4 text-green-600" aria-label="Yes" />
+    <span v-if="value" class="lucide-check size-4 text-[var(--tt-accent)]" aria-label="Yes" />
     <span v-else class="text-ink-gray-4">—</span>
   </span>
   <span v-else-if="type === 'date'" class="tabular-nums">{{ fmtDate(value) }}</span>

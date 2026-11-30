@@ -94,6 +94,7 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Button, Popover, Select, TextInput } from 'frappe-ui'
 import CellValue from './CellValue.vue'
 
@@ -160,7 +161,10 @@ function stickyClass(c) {
 }
 
 // ---- search / filter / sort
-const search = ref('')
+// main list tables pick up ?q= from the top-bar search
+const route = useRoute()
+const search = ref((props.tableKey && route.query.q) || '')
+watch(() => route.query.q, (q) => { if (props.tableKey && q) search.value = q })
 const active = reactive({})
 const sort = reactive({ key: null, dir: 1 })
 const limit = ref(200)

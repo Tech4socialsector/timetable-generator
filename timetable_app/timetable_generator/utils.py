@@ -59,6 +59,20 @@ def ensure_unique(doc, field, label):
 		frappe.throw(_("{0} '{1}' already exists in plan {2}.").format(label, value, doc.plan), frappe.DuplicateEntryError)
 
 
+def ensure_unique_in_campus(doc, field, label):
+	"""A master-data code must be unique within its campus."""
+	value = doc.get(field)
+	if value not in (None, "") and frappe.db.exists(doc.doctype, {"campus": doc.campus, field: value, "name": ("!=", doc.name)}):
+		frappe.throw(_("{0} '{1}' already exists for campus {2}.").format(label, value, doc.campus), frappe.DuplicateEntryError)
+
+
+def ensure_same_campus(doc, field, doctype):
+	"""A linked master record must belong to the same campus."""
+	value = doc.get(field)
+	if value and frappe.db.get_value(doctype, value, "campus") != doc.campus:
+		frappe.throw(_("{0} belongs to a different campus.").format(doc.meta.get_label(field)))
+
+
 def validate_int_list(doc, field, label, lo=0, hi=None):
 	"""Comma separated numbers within lo..hi (default: the plan's absolute slots)."""
 	if hi is None:

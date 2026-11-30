@@ -6,8 +6,8 @@
         <div class="grid gap-4" :class="wide ? 'sm:grid-cols-2' : ''">
           <template v-for="f in g.fields" :key="f.fieldname">
             <div :class="f.full || ['availability', 'slots', 'textarea', 'tags'].includes(f.type) ? 'sm:col-span-2' : ''">
-              <TextInput v-if="!f.type || ['text', 'int', 'float', 'date'].includes(f.type)" v-model="form[f.fieldname]"
-                :type="f.type === 'int' || f.type === 'float' ? 'number' : f.type === 'date' ? 'date' : 'text'"
+              <TextInput v-if="!f.type || ['text', 'int', 'float', 'date', 'time', 'email'].includes(f.type)" v-model="form[f.fieldname]"
+                :type="f.type === 'int' || f.type === 'float' ? 'number' : ['date', 'time', 'email'].includes(f.type) ? f.type : 'text'"
                 :label="f.label" :description="f.description" :required="f.reqd" :placeholder="f.placeholder" :disabled="readonly || (f.setOnly && !isNew)" />
               <Select v-else-if="f.type === 'select'" v-model="form[f.fieldname]" class="w-full" :label="f.label" :description="f.description"
                 :options="f.options" :disabled="readonly" />
@@ -45,12 +45,14 @@ import SlotPicker from './SlotPicker.vue'
 import TagInput from './TagInput.vue'
 import { errorMessage } from '@/utils/api'
 import { DAY_FIELDS } from '@/utils/timetable'
+import { hhmm } from '@/utils/time'
 import { useWeek } from '@/composables/useWeek'
 
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
   doctype: { type: String, required: true },
-  plan: { type: String, required: true },
+  plan: { type: String, default: '' }, // set for plan data; master data has none
+  fixed: { type: Object, default: () => ({}) }, // always saved on create, e.g. { campus }
   record: { type: Object, default: null },
   fields: { type: Array, required: true },
   defaults: { type: Object, default: () => ({}) },
@@ -95,6 +97,7 @@ watch(open, (o) => {
   for (const fd of props.fields) {
     if (fd.type === 'availability') DAY_FIELDS.forEach((d) => (f[d] = base[d] ?? 'ALL'))
     else if (fd.type === 'check') f[fd.fieldname] = !!base[fd.fieldname]
+    else if (fd.type === 'time') f[fd.fieldname] = hhmm(base[fd.fieldname]) // <input type=time> needs 06:30, not 6:30:00
     else f[fd.fieldname] = base[fd.fieldname] ?? (fd.type === 'select' ? fd.options?.[0]?.value ?? fd.options?.[0] : '')
   }
   form.value = f
@@ -107,7 +110,7 @@ function payload() {
     if (fd?.type === 'int') out[k] = v === '' || v == null ? 0 : parseInt(v, 10)
     else if (fd?.type === 'float') out[k] = v === '' || v == null ? 0 : parseFloat(v)
     else if (fd?.type === 'check') out[k] = v ? 1 : 0
-    else if (fd?.type === 'date') out[k] = v || null
+    else if (fd?.type === 'date' || fd?.type === 'time') out[k] = v || null
     else out[k] = v
   }
   return out
@@ -123,7 +126,7 @@ async function save() {
   error.value = ''
   try {
     let doc
-    if (isNew.value) doc = await call('frappe.client.insert', { doc: { doctype: props.doctype, plan: props.plan, ...payload() } })
+    if (isNew.value) doc = await call('frappe.client.insert', { doc: { doctype: props.doctype, ...(props.plan ? { plan: props.plan } : {}), ...props.fixed, ...payload() } })
     else doc = await call('frappe.client.set_value', { doctype: props.doctype, name: props.record.name, fieldname: payload() })
     toast.success(isNew.value ? `${props.label} created` : 'Saved')
     emit('saved', doc)
