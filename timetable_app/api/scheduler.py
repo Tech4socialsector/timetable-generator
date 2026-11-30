@@ -9,6 +9,7 @@ import traceback
 import frappe
 from frappe import _
 from frappe.utils import cint, now_datetime
+from frappe.utils.background_jobs import create_job_id
 
 from timetable_app.api.common import (
 	build_context,
@@ -50,7 +51,7 @@ def _build(plan: str):
 	return ScenarioBuilder(plan_rows(plan), lunch_slots=lunch_slots(plan), week=plan_week(plan)).build()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])  # stores the readiness result on the plan
 def check_readiness(plan: str) -> dict:
 	check_plan(plan, "read")
 	t0 = time.time()
@@ -99,7 +100,7 @@ def check_readiness(plan: str) -> dict:
 # --------------------------------------------------------------------------- generate
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate(plan: str, label: str | None = None, time_limit: int | None = None, hint_from: str | None = None, seed: int | None = None, notes: str | None = None) -> str:
 	check_plan(plan, "write")
 	require_manager()
@@ -141,17 +142,18 @@ def generate(plan: str, label: str | None = None, time_limit: int | None = None,
 			"progress": json.dumps({"stage": "queued"}),
 		}
 	).insert()
-	frappe.db.commit()
-	job = frappe.enqueue(
+	# The job is queued once this request commits, so the worker always finds the version.
+	job_id = create_job_id(f"tt_generate::{v.name}")
+	v.db_set("job_id", job_id, update_modified=False)
+	frappe.enqueue(
 		"timetable_app.api.scheduler.run_version",
 		queue="long",
 		timeout=minutes * 60 + 1800,
 		version=v.name,
-		job_id=f"tt_generate::{v.name}",
+		job_id=job_id,
 		deduplicate=True,
-		enqueue_after_commit=False,
+		enqueue_after_commit=True,
 	)
-	v.db_set("job_id", getattr(job, "id", "") or "", update_modified=False)
 	return v.name
 
 
@@ -297,7 +299,7 @@ def _store_checks(version: str, plan: str) -> list[dict]:
 	return issues
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel(version: str):
 	v = check_version(version, "write")
 	require_manager()
@@ -326,7 +328,7 @@ def get_progress(version: str) -> dict:
 	return {**row, "progress": loads(row.progress, {})}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])  # stores the checks on the version
 def rerun_checks(version: str) -> list[dict]:
 	v = check_version(version)
 	return _store_checks(version, v.plan)

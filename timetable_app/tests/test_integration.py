@@ -182,6 +182,19 @@ class TimetableIntegration(unittest.TestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_scheduler_writes_are_post_only(self):
+		from timetable_app.api import scheduler
+
+		for fn in (scheduler.generate, scheduler.check_readiness, scheduler.cancel, scheduler.rerun_checks):
+			self.assertEqual(tuple(frappe.allowed_http_methods_for_whitelisted_func[fn]), ("POST",), fn.__name__)
+		self._import()
+		with mock.patch.object(frappe, "enqueue") as enqueue:
+			v = scheduler.generate(self.plan, time_limit=1)
+		kwargs = enqueue.call_args.kwargs
+		self.assertTrue(kwargs["enqueue_after_commit"])  # no manual commit: queued when the request commits
+		self.assertEqual(frappe.db.get_value("TT Version", v, "job_id"), kwargs["job_id"])
+		self.assertTrue(kwargs["job_id"].endswith(f"tt_generate||{v}"))  # site-namespaced, ":" becomes "|"
+
 	def test_preferences_switched_off(self):
 		import json
 
