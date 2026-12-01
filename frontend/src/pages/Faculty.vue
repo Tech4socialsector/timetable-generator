@@ -5,6 +5,14 @@
   <div class="tt-page">
     <PageIntro title="Faculty availability" icon="lucide-users" description="Faculty named in this cycle's Course Plan: when each can teach, and how their teaching load compares with the slots they are free." />
     <PendingNote :count="pendingCount" />
+    <p v-if="toCheck.length" class="tt-notice mb-4">
+      <span class="ic lucide-calendar-clock size-4 shrink-0" aria-hidden="true" />
+      <span class="flex-1">
+        <b>{{ toCheck.length }} {{ toCheck.length === 1 ? 'faculty member has' : 'faculty have' }} every slot free</b> because they came in with the Course list.
+        Open each one and mark the slots they're busy; a person who really is free all week can be ticked as checked.
+      </span>
+      <button type="button" class="tt-btn sm" @click="table?.setFilter('availability_checked', 'todo')">Show them</button>
+    </p>
     <p v-if="notInPlan.length" class="tt-notice mb-4">
       <span class="ic lucide-eye-off size-4 shrink-0" aria-hidden="true" />
       <span class="flex-1">
@@ -13,11 +21,15 @@
       </span>
       <button type="button" class="tt-btn sm" @click="showAll = !showAll">{{ showAll ? 'Hide them' : 'Show them' }}</button>
     </p>
-    <DataTable :pending="pending" table-key="faculty" :columns="columns" :rows="rows" :loading="list.list.loading || sections.list.loading" :search-keys="['faculty_id', 'faculty_name', 'program_ids', 'remarks']"
+    <DataTable ref="table" :pending="pending" table-key="faculty" :columns="columns" :rows="rows" :loading="list.list.loading || sections.list.loading" :search-keys="['faculty_id', 'faculty_name', 'program_ids', 'remarks']"
       search-placeholder="Search name, email, programme" :filters="filters" @row-click="edit">
       <template #cell-faculty_name="{ row, value }">
         <span class="font-medium">{{ value || row.faculty_id }}</span>
         <span v-if="!inPlan.has(row.faculty_id)" class="tt-pill warn ml-1.5 !text-[11px]">Not in Course Plan</span>
+      </template>
+      <template #cell-availability_checked="{ value }">
+        <span v-if="value" class="tt-pill ok">Checked</span>
+        <span v-else class="tt-pill warn">To check</span>
       </template>
       <template #cell-load="{ row }">
         <span class="inline-flex items-center gap-1.5" :title="`${load(row)} teaching slots of ${available(row)} free`">
@@ -53,7 +65,7 @@ const pendingCount = computed(() => pending.value.size)
 const { canEdit, canEditRow, slots } = useEditing('TT Faculty')
 const week = useWeek()
 const newDefaults = computed(() => Object.fromEntries(DAY_FIELDS.map((f) => [f, week.value.dayFields.includes(f) ? 'ALL' : 'NONE'])))
-const list = useRecords('TT Faculty', ['faculty_id', 'faculty_name', 'program_ids', 'evening', 'remarks', 'user', ...DAY_FIELDS], 'faculty_name asc')
+const list = useRecords('TT Faculty', ['faculty_id', 'faculty_name', 'program_ids', 'evening', 'remarks', 'user', 'availability_checked', ...DAY_FIELDS], 'faculty_name asc')
 // teaching load: slots per week from the sections
 const sections = createListResource({ doctype: 'TT Section', fields: ['faculty_ids', 'theory_durations', 'lab_durations'], filters: { plan: plan.name }, pageLength: 5000, auto: true, onError: () => {} })
 const loadMap = computed(() => {
@@ -71,6 +83,9 @@ const inPlan = computed(() => new Set(Object.keys(loadMap.value)))
 const notInPlan = computed(() => (sections.data ? (list.data || []).filter((r) => !inPlan.value.has(r.faculty_id)) : []))
 const showAll = ref(false)
 const rows = computed(() => (!sections.data ? [] : showAll.value ? list.data || [] : (list.data || []).filter((r) => inPlan.value.has(r.faculty_id))))
+// on a course, but nobody has marked their busy slots yet (added by the Course list import)
+const toCheck = computed(() => (sections.data ? (list.data || []).filter((r) => inPlan.value.has(r.faculty_id) && !r.availability_checked) : []))
+const table = ref(null)
 // All columns of the workbook's Faculty sheet, in the same order, plus the teaching load.
 const columns = computed(() => [
   { key: 'faculty_name', label: 'Name', width: 13, sticky: true, class: 'font-medium text-ink-gray-9' },
@@ -79,10 +94,13 @@ const columns = computed(() => [
   { key: 'program_ids', label: 'Programmes', width: 8, type: 'chips', essential: true },
   { key: 'evening', label: 'Evening?', width: 5.5, type: 'check' },
   { key: 'remarks', label: 'Remarks', width: 14 },
+  { key: 'availability_checked', label: 'Availability', width: 7, essential: true },
   { key: 'load', label: 'Load / free', width: 8.5, sortable: false, essential: true },
 ])
 const filters = computed(() => [
   pendingFilter.value,
+  { key: 'availability_checked', label: 'Availability', options: [{ label: 'To check', value: 'todo' }, { label: 'Checked', value: 'done' }],
+    match: (r, v) => (v === 'todo' ? !r.availability_checked : !!r.availability_checked) },
   { key: 'program_ids', label: 'Programme', options: [...new Set(rows.value.flatMap((r) => splitList(r.program_ids)))].sort(), match: (r, v) => splitList(r.program_ids).includes(v) },
   { key: '_over', label: 'Load', options: [{ label: 'Over-assigned', value: 'over' }, { label: 'Not teaching', value: 'none' }],
     match: (r, v) => (v === 'over' ? load(r) > available(r) : load(r) === 0) },
@@ -92,7 +110,9 @@ const fields = computed(() => [
   { group: 'Faculty member', fieldname: 'faculty_name', label: 'Name' },
   { group: 'Faculty member', fieldname: 'program_ids', label: 'Programmes', type: 'tags', case: 'upper', options: () => (plan.options.data?.programmes || []).map((p) => ({ label: p.program_name, value: p.program_id })), description: 'Used to apply programme meeting slots to the faculty free-day rule.' },
   { group: 'Faculty member', fieldname: 'evening', label: 'Can teach evening classes', type: 'check' },
-  { group: 'Weekly availability', fieldname: 'availability', label: 'Click a slot to toggle it; click a day or slot name for the whole column or row.', type: 'availability' },
+  { group: 'Weekly availability', fieldname: 'availability', label: 'Click a slot to mark it busy or free; click a day or slot name for the whole column or row.', type: 'availability', offLabel: 'Busy' },
+  { group: 'Weekly availability', fieldname: 'availability_checked', label: 'Availability checked', type: 'check',
+    description: 'Ticks itself when you change a slot. Tick it by hand for someone who really is free in every slot.' },
   { group: 'Notes', fieldname: 'remarks', label: 'Remarks', type: 'textarea' },
 ])
 const open = ref(false)

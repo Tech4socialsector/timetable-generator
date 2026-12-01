@@ -18,7 +18,7 @@
               <SlotPicker v-else-if="f.type === 'slots'" v-model="form[f.fieldname]" :label="f.label" :days="week.days" :spd="week.slots_per_day" :slots="labels" :empty-text="f.emptyText" :disabled="readonly" />
               <div v-else-if="f.type === 'availability'" class="space-y-1">
                 <div class="text-xs text-ink-gray-5">{{ f.label }}</div>
-                <AvailabilityGrid v-model="availability" :days="week.days" :spd="week.slots_per_day" :slots="labels" :disabled="readonly" />
+                <AvailabilityGrid v-model="availability" :days="week.days" :spd="week.slots_per_day" :slots="labels" :disabled="readonly" :off-label="f.offLabel" />
               </div>
             </div>
           </template>

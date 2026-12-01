@@ -187,6 +187,8 @@ const active = reactive({})
 const sort = reactive({ key: null, dir: 1 })
 const limit = ref(200)
 const hasFilters = computed(() => Object.values(active).some((v) => v != null))
+// lets a page turn a filter on, e.g. from a notice above the table
+defineExpose({ setFilter: (key, value) => (active[key] = value) })
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   let out = props.rows.filter((r) => {

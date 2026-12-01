@@ -4,6 +4,7 @@
 from frappe.model.document import Document
 
 from timetable_app.timetable_generator.utils import (
+	DAY_FIELDS,
 	assert_plan_editable,
 	clean,
 	ensure_unique,
@@ -21,3 +22,19 @@ class TTFaculty(Document):
 		normalise_list(self, "program_ids", upper=True)
 		validate_availability(self)
 		ensure_unique(self, "faculty_id", "Faculty")
+		self.set_availability_checked()
+
+	def set_availability_checked(self):
+		"""Availability counts as checked once a person, not the Course list import, sets it.
+
+		Faculty added automatically from a course (flags.tt_system) start unchecked with every slot free.
+		Anyone else who adds a faculty member, or changes a day, has set the availability. The tick can also
+		be set by hand for someone who really is free in every slot.
+		"""
+		if self.flags.tt_system:
+			if self.is_new():
+				self.availability_checked = 0
+			return
+		before = self.get_doc_before_save()
+		if self.is_new() or (before and any((before.get(d) or "") != (self.get(d) or "") for d in DAY_FIELDS)):
+			self.availability_checked = 1

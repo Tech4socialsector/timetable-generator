@@ -278,7 +278,24 @@ def import_upload(plan: str, file_url: str) -> dict:
 	frappe.db.set_value(
 		"TT Plan", plan, {"readiness": None, "readiness_checked_on": None}, update_modified=True
 	)
-	return {"counts": dict(counts), "skipped": skipped, "notes": filled.get("notes", [])}
+	return {
+		"counts": dict(counts),
+		"skipped": skipped,
+		"notes": filled.get("notes", []),
+		"faculty_added": sorted(set(auto)),
+		"faculty_to_check": faculty_to_check(plan),
+	}
+
+
+def faculty_to_check(plan: str) -> int:
+	"""Faculty on the plan's courses whose busy slots nobody has marked yet."""
+	on_courses = {
+		f.lower()
+		for ids in frappe.get_all("TT Section", filters={"plan": plan}, pluck="faculty_ids")
+		for f in split_list(ids or "")
+	}
+	unchecked = frappe.get_all("TT Faculty", filters={"plan": plan, "availability_checked": 0}, pluck="faculty_id")
+	return sum(1 for f in unchecked if (f or "").lower() in on_courses)
 
 
 # --------------------------------------------------------------------------- master data -> plan
@@ -382,3 +399,101 @@ def download(plan: str):
 		for name in ("Sections", "Categories")
 	}
 	_send(f"{frappe.scrub(plan)}_course_plan.xlsx", write_workbook(to_file_sheets(sheets)))
+
+
+# --------------------------------------------------------------------------- sample template
+
+# Course_Plan columns: (what to enter, example). Same order and names as the upload reads.
+COURSE_PLAN_HELP = {
+	"Course_ID": ("Required. The course code.", "DEV101"),
+	"section_number": ("Section number, 1 if the course has one section. Course_ID + section must be unique.", "1"),
+	"Course_Title": ("Course name.", "Development Theory"),
+	"category": ("A category ID from the Categories sheet or the term's Course categories.", "CORE"),
+	"faculty_id": ("Faculty emails, comma separated. New faculty are added to Faculty availability with every slot free.", "jane.doe@example.edu"),
+	"theory_durations": ("Theory sessions per week, as slots per session. 1,1 = two single-slot sessions.", "1,1"),
+	"lab_durations": ("Lab sessions per week, same format. Leave empty for none.", ""),
+	"required_room_capacity": ("Seats needed.", "40"),
+	"preferred_theory_layouts": ("Optional room layouts, comma separated.", ""),
+	"preferred_theory_buildings": ("Optional buildings, comma separated.", ""),
+	"required_lab_type": ("Lab type the lab sessions need.", ""),
+	"required_cohorts": ("Cohorts that must attend, comma separated (from Master Data).", "MADEV26"),
+	"optional_cohorts": ("Cohorts that may attend.", ""),
+	"allowed_slots": ("Optional: only these start slots (0 = first slot of the day).", ""),
+	"allowed_days": ("Optional: only these days, e.g. 0,2,4 (0 = first teaching day).", ""),
+	"preferred_slot": ("Optional preferred slots.", ""),
+	"program_ids": ("Programme IDs, comma separated (from Master Data).", "MADEV"),
+	"term_id": ("Sub-term ID, or FULL for the whole term.", "FULL"),
+	"Start date": ("Optional, for a course shorter than the term.", ""),
+	"End date": ("Optional.", ""),
+	"preferred_lab_buildings": ("Optional.", ""),
+	"preferred_lab_layouts": ("Optional.", ""),
+	"school": ("School code (from Master Data).", "SOD"),
+	"Remarks": ("Notes for the timetable team.", ""),
+	"Credits": ("Course credits.", "4"),
+	"Group": ("Optional group name.", ""),
+}
+CATEGORY_HELP = {
+	"Name": ("Category name.", "Core"),
+	"ID": ("Required. Used in the Course_Plan category column.", "CORE"),
+	"Scheduling_Type": ("NONE, CONSTRAINED, COMPLETE, GROUPED, VIRTUAL_STAFFED or VIRTUAL_OPEN.", "NONE"),
+	"Scheduling_Count": ("For GROUPED and similar types: how many to choose.", ""),
+	"allowed_slots": ("Optional.", ""),
+	"allowed_days": ("Optional.", ""),
+	"preferred_slot": ("Optional.", ""),
+}
+
+
+def _example_values(plan: str) -> dict:
+	"""Example cells from this term's campus Master Data where there is some: one programme, its school and cohort."""
+	campus = frappe.db.get_value("TT Plan", plan, "campus")
+	out = {}
+	if not campus:
+		return out
+	prog = frappe.get_all("TT Programme Master", filters={"campus": campus, "disabled": 0}, fields=["name", "program_id", "school"], order_by="program_id asc", limit=1)
+	if prog:
+		out["program_ids"] = prog[0].program_id
+		cohort = frappe.get_all("TT Cohort", filters={"campus": campus, "programme": prog[0].name}, pluck="cohort_id", order_by="cohort_id asc", limit=1)
+		out["required_cohorts"] = cohort[0] if cohort else ""
+	school = frappe.db.get_value("TT School", prog[0].school, "school_code") if prog and prog[0].school else None
+	school = school or next(iter(frappe.get_all("TT School", filters={"campus": campus}, pluck="school_code", order_by="school_code asc", limit=1)), None)
+	if school:
+		out["school"] = school
+	faculty = frappe.get_all("TT Faculty Master", filters={"campus": campus, "disabled": 0}, pluck="faculty_id", order_by="faculty_id asc", limit=1)
+	if faculty:
+		out["faculty_id"] = faculty[0]
+	category = frappe.get_all("TT Category", filters={"plan": plan}, pluck="category_id", order_by="category_id asc", limit=1)
+	if category:
+		out["category"] = category[0]
+	return out  # fmt: skip
+
+
+@frappe.whitelist(methods=["GET"])
+def download_template(plan: str):
+	"""An empty Course_Plan + Categories workbook to fill in, with an example and a column guide.
+
+	The example and guide are on their own sheets, which the upload never reads, so an unchanged template adds nothing.
+	"""
+	from timetable_app.api.data_io import _send
+	from timetable_app.engine.workbook import write_workbook
+
+	check_plan(plan)
+	ex = {**{k: v[1] for k, v in COURSE_PLAN_HELP.items()}, **_example_values(plan)}
+	cats = {k: v[1] for k, v in CATEGORY_HELP.items()}
+	if ex.get("category") and ex["category"] != "CORE":
+		cats = {}  # the example uses one of this term's own categories
+	guide = [["Sheet", "Column", "What to enter", "Example"]]
+	guide += [["Course_Plan", c, h[0], ex.get(c, "")] for c, h in COURSE_PLAN_HELP.items()]
+	guide += [["Categories", c, h[0], h[1]] for c, h in CATEGORY_HELP.items()]
+	sheets = {
+		"Course_Plan": (list(COURSE_PLAN_HELP), []),
+		"Categories": (list(CATEGORY_HELP), []),
+		"How to fill": (guide[0], [
+			["", "", "Fill the Course_Plan sheet (one row per section) and, if you need new categories, the Categories sheet.", ""],
+			["", "", "The example sheets and this sheet are never imported. Empty cells keep what the app already has.", ""],
+			*guide[1:],
+		]),
+		"Course_Plan example": (list(COURSE_PLAN_HELP), [[ex.get(c, "") for c in COURSE_PLAN_HELP]]),
+	}  # fmt: skip
+	if cats:
+		sheets["Categories example"] = (list(CATEGORY_HELP), [[cats[c] for c in CATEGORY_HELP]])
+	_send(f"{frappe.scrub(plan)}_course_plan_template.xlsx", write_workbook(sheets))

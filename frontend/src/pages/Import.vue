@@ -1,5 +1,6 @@
 <template>
   <PageHead title="Bulk upload">
+    <Button icon-left="lucide-file-spreadsheet" label="Course_Plan template" @click="download('timetable_app.api.course_plan.download_template', { plan: plan.name })" />
     <Button icon-left="lucide-download" label="Current Course_Plan" @click="download('timetable_app.api.course_plan.download', { plan: plan.name })" />
     <Button icon-left="lucide-file-down" label="Full template" @click="download('timetable_app.api.data_io.download_template')" />
   </PageHead>
@@ -106,12 +107,14 @@
           <span v-for="(n, k) in result.counts" :key="k">{{ k.replace('TT ', '') }}: <b>{{ n }}</b></span>
         </div>
         <p v-for="n in result.notes || []" :key="n" class="text-[var(--tt-warn)]">{{ n }}</p>
+        <p v-if="result.faculty_to_check" class="text-[var(--tt-warn)]">{{ result.faculty_to_check }} {{ result.faculty_to_check === 1 ? 'faculty member has' : 'faculty have' }} every slot free: mark their busy slots in Faculty availability.</p>
         <div v-if="result.skipped.length">
           <div class="text-[var(--tt-warn)]">{{ result.skipped.length }} rows were skipped:</div>
           <ul class="max-h-40 list-disc overflow-y-auto pl-5 text-[var(--tt-muted)]"><li v-for="s in result.skipped" :key="s">{{ s }}</li></ul>
         </div>
         <div class="flex gap-2 pt-1">
           <router-link class="tt-btn sm primary" :to="{ name: 'Sections', params: { plan: plan.name } }">Open course list</router-link>
+          <router-link v-if="result.faculty_to_check" class="tt-btn sm" :to="{ name: 'Faculty', params: { plan: plan.name } }">Mark faculty busy slots</router-link>
           <router-link class="tt-btn sm" :to="{ name: 'Generate', params: { plan: plan.name } }">Check readiness</router-link>
           <router-link v-if="result.version" class="tt-btn sm" :to="{ name: 'Review', params: { plan: plan.name, version: result.version } }">Open imported timetable</router-link>
         </div>

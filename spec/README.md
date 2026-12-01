@@ -6,3 +6,7 @@
 
 ## Campuses
 - [Campuses and terms](campuses/campuses.md) — campus screens, the New term dialog, and deleting a campus.
+
+## Courses and faculty
+- [Course list import and faculty availability](courses/course-import-and-faculty-availability.md) — the sample
+  template, importing from the Course list, and marking faculty busy slots.

@@ -134,6 +134,91 @@ class CoursePlanUpload(unittest.TestCase):
 		self.assertIn("ZB", res["skipped"][0])
 		self.assertTrue(frappe.db.exists("TT Faculty", {"plan": self.plan, "faculty_id": "new.person@example.edu"}))
 
+	# ------------------------------------------------------------------ sample template
+	def _template(self) -> bytes:
+		from timetable_app.api import course_plan
+
+		course_plan.download_template(self.plan)
+		return frappe.local.response.filecontent
+
+	def test_template_headers_match_upload_and_unchanged_template_adds_nothing(self):
+		import io
+
+		import openpyxl
+
+		from timetable_app.api import course_plan
+
+		content = self._template()
+		wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True)
+		header = lambda ws: [c for c in next(ws.iter_rows(values_only=True))]  # noqa: E731
+		file_cols = to_file_sheets({k: (INPUT_SHEETS[k], []) for k in ("Sections", "Categories")})
+		self.assertEqual(header(wb["Course_Plan"]), file_cols["Course_Plan"][0])
+		self.assertEqual(header(wb["Categories"]), file_cols["Categories"][0])
+		self.assertEqual(wb["Course_Plan"].max_row, 1)  # headers only: the example lives on its own sheet
+		example = dict(zip(header(wb["Course_Plan example"]), next(wb["Course_Plan example"].iter_rows(min_row=2, values_only=True)), strict=True))
+		# the example uses this campus's own Master Data
+		self.assertEqual((example["faculty_id"], example["program_ids"], example["school"]), ("ann.lee@example.edu", "PA", "ZA"))
+
+		url = self._file(content)
+		pv = course_plan.preview(self.plan, url)
+		self.assertEqual(pv["rows"], [])
+		self.assertEqual(pv["ignored_sheets"], [])
+		res = course_plan.import_upload(self.plan, url)
+		self.assertFalse(frappe.db.exists("TT Section", {"plan": self.plan}))
+		self.assertEqual(res["skipped"], [])
+
+	def test_template_needs_read_access(self):
+		from timetable_app.api import course_plan
+
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			course_plan.download_template(self.plan)
+
+	# ------------------------------------------------------------------ faculty availability after import
+	def test_imported_faculty_start_free_and_unchecked(self):
+		from timetable_app.timetable_generator.utils import DAY_FIELDS, plan_week
+
+		res = self._upload(_book([_sec("C1", faculty_id="new.person@example.edu, ann.lee@example.edu")], [{"Name": "Core", "ID": "CORE", "choice_type": "NONE"}]))
+		self.assertEqual(res["faculty_added"], ["ann.lee@example.edu", "new.person@example.edu"])
+		self.assertEqual(res["faculty_to_check"], 2)
+		doc = frappe.get_doc("TT Faculty", {"plan": self.plan, "faculty_id": "new.person@example.edu"})
+		teaching = {d.lower() for d in plan_week(self.plan).days}
+		self.assertEqual({d: doc.get(d) for d in DAY_FIELDS}, {d: "ALL" if d in teaching else "NONE" for d in DAY_FIELDS})
+		self.assertEqual(doc.availability_checked, 0)
+
+		doc.remarks = "on leave in March"
+		doc.save()  # no day changed: still to check
+		self.assertEqual(doc.availability_checked, 0)
+		doc.mon = "0,1"  # busy from slot 2 on Monday
+		doc.save()
+		self.assertEqual((doc.mon, doc.availability_checked), ("0,1", 1))
+
+		other = frappe.get_doc("TT Faculty", {"plan": self.plan, "faculty_id": "ann.lee@example.edu"})
+		other.availability_checked = 1  # really free all week: ticked by hand
+		other.save()
+		self.assertEqual(frappe.db.get_value("TT Faculty", other.name, "availability_checked"), 1)
+
+		from timetable_app.api.course_plan import faculty_to_check
+
+		self.assertEqual(faculty_to_check(self.plan), 0)
+		# a later upload does not reset what was checked
+		self._upload(_book([_sec("C1", faculty_id="new.person@example.edu"), _sec("C2", faculty_id="new.person@example.edu")]))
+		self.assertEqual(frappe.db.get_value("TT Faculty", doc.name, ["mon", "availability_checked"]), ("0,1", 1))
+
+	def test_faculty_added_by_hand_counts_as_checked(self):
+		doc = frappe.get_doc({"doctype": "TT Faculty", "plan": self.plan, "faculty_id": "hand@example.edu"}).insert()
+		self.assertEqual(doc.availability_checked, 1)
+
+	def test_viewer_cannot_mark_busy_slots(self):
+		self._upload(_book([_sec("C1", faculty_id="new.person@example.edu")], [{"Name": "Core", "ID": "CORE", "choice_type": "NONE"}]))
+		user = frappe.get_doc({"doctype": "User", "email": f"viewer-{self.h.lower()}@example.com", "first_name": "V", "send_welcome_email": 0}).insert()
+		user.add_roles("Timetable Viewer")
+		frappe.set_user(user.name)
+		doc = frappe.get_doc("TT Faculty", {"plan": self.plan, "faculty_id": "new.person@example.edu"})
+		doc.mon = "0"
+		with self.assertRaises(frappe.PermissionError):
+			doc.save()
+
 	def test_finalised_plan_refused(self):
 		frappe.db.set_value("TT Plan", self.plan, "status", "Finalised")
 		self.assertRaises(frappe.ValidationError, self._upload, _book([_sec("C1")]))

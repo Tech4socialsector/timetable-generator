@@ -20,3 +20,7 @@ timetable_app/www/timetable.html
 .idea/
 .vscode/
 *.swp
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/

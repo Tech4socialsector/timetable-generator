@@ -1,6 +1,7 @@
 <template>
   <PageHead title="Course list">
     <Button icon-left="lucide-download" label="Export" @click="download('timetable_app.api.data_io.export_inputs', { plan: plan.name })" />
+    <Button v-if="canEdit" icon-left="lucide-file-up" label="Import" @click="importOpen = true" />
     <Button v-if="canEdit" variant="solid" icon-left="lucide-plus" label="New section" @click="edit(null)" />
   </PageHead>
   <div class="tt-page">
@@ -15,12 +16,14 @@
   <RecordDialog v-model:open="open" doctype="TT Section" label="section" :plan="plan.name" :record="current" :fields="fields"
     :slots="slots" :defaults="{ section_number: 1, term_id: 'FULL', ...(schoolAccess?.edit.length === 1 ? { school: schoolAccess.edit[0] } : {}) }" :readonly="!canEditRow(current)"
     :subtitle-fn="(r) => `${r.course_name || ''} · section ${r.section_number}`" @saved="saved" @deleted="saved" />
+  <CourseImportDialog v-if="canEdit" v-model:open="importOpen" :plan="plan.name" @imported="saved" />
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
 import { Button } from 'frappe-ui'
 import CategoryChip from '@/components/CategoryChip.vue'
+import CourseImportDialog from '@/components/courses/CourseImportDialog.vue'
 import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
@@ -112,6 +115,7 @@ const fields = computed(() => [
   { group: 'Dates & notes', fieldname: 'remarks', label: 'Remarks', type: 'textarea' },
 ])
 const open = ref(false)
+const importOpen = ref(false)
 const current = ref(null)
 function edit(row) {
   current.value = row
