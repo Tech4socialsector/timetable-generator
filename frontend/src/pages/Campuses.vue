@@ -15,7 +15,7 @@
     </div>
 
     <div v-if="plans.error || masters.error" class="tt-card"><ErrorMessage :message="errorMessage(plans.error || masters.error)" /></div>
-    <div v-else-if="!plans.data || !masters.data" class="tt-cols">
+    <div v-else-if="!plans.data || !masters.data" class="tt-card-grid">
       <div v-for="n in 3" :key="n" class="h-40 animate-pulse rounded-[10px] bg-surface-gray-2" />
     </div>
     <section v-else-if="!campuses.length" class="tt-card">
@@ -25,7 +25,7 @@
       </EmptyState>
     </section>
     <template v-else>
-      <div class="tt-cols">
+      <div class="tt-card-grid">
         <router-link v-for="c in shown" :key="c.name" :to="{ name: 'Campus', params: { campus: c.name } }" class="tt-card tt-plan">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-[10px] bg-[var(--tt-accent-soft)] text-[var(--tt-accent)]">
@@ -37,11 +37,11 @@
             </div>
             <span class="lucide-arrow-right size-[18px] text-[var(--tt-accent)]" aria-hidden="true" />
           </div>
-          <div v-if="c.latest" class="rounded-[8px] border border-[var(--tt-line-soft)] bg-[var(--tt-surface-2)] px-3 py-2">
+          <div v-if="c.latest" class="mt-auto rounded-[8px] border border-[var(--tt-line-soft)] bg-[var(--tt-surface-2)] px-3 py-2">
             <div class="text-[12px] text-[var(--tt-muted)]">Latest term</div>
             <div class="flex items-center gap-2"><b class="min-w-0 flex-1 truncate text-[14px]">{{ c.latest.plan_name }}</b><span class="tt-pill" :class="STATUS_PILL[c.latest.status]">{{ c.latest.status }}</span></div>
           </div>
-          <p v-else class="text-[13px] text-[var(--tt-muted)]">No terms yet. Open the campus to set up its Master Data and create the first term.</p>
+          <p v-else class="mt-auto text-[13px] text-[var(--tt-muted)]">No terms yet. Open the campus to set up its Master Data and create the first term.</p>
         </router-link>
       </div>
 
@@ -50,7 +50,7 @@
           <h2 class="tt-heading text-[17px] font-semibold">Terms without a campus</h2>
           <span class="text-[13px] text-[var(--tt-muted)]">Set the campus in each term's Term setup.</span>
         </div>
-        <div class="tt-cols"><TermCard v-for="t in orphans" :key="t.name" :term="t" /></div>
+        <div class="tt-card-grid"><TermCard v-for="t in orphans" :key="t.name" :term="t" /></div>
       </section>
     </template>
   </div>

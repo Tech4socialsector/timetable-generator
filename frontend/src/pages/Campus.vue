@@ -20,14 +20,21 @@
           <span class="lucide-calendar-days size-[18px] text-[var(--tt-accent)]" aria-hidden="true" />
           <h2 class="tt-heading text-[18px] font-semibold">Terms</h2>
           <span class="tt-pill tabular-nums">{{ terms.length }}</span>
+          <TextInput v-if="terms.length > PAGE" v-model="q" type="search" placeholder="Search terms" class="ml-auto w-full max-w-56" aria-label="Search terms" />
         </div>
-        <div v-if="!plans.data" class="tt-cols"><div v-for="n in 2" :key="n" class="h-56 animate-pulse rounded-[10px] bg-surface-gray-2" /></div>
+        <div v-if="!plans.data" class="tt-card-grid"><div v-for="n in 2" :key="n" class="h-56 animate-pulse rounded-[10px] bg-surface-gray-2" /></div>
         <div v-else-if="!terms.length" class="tt-card items-center py-8 text-center text-[var(--tt-muted)]">
           No terms on this campus yet.
           <span v-if="!masterTotal">Fill its <router-link class="text-[var(--tt-accent)] underline" :to="{ name: 'MasterData', query: { campus } }">Master Data</router-link> first, then create the first term.</span>
           <button v-if="session.is_manager" type="button" class="tt-btn primary mt-2" @click="showNew = true">Create the first term</button>
         </div>
-        <div v-else class="tt-cols"><TermCard v-for="t in terms" :key="t.name" :term="t" /></div>
+        <template v-else>
+          <div v-if="shownTerms.length" class="tt-card-grid"><TermCard v-for="t in shownTerms" :key="t.name" :term="t" /></div>
+          <p v-else class="tt-card py-6 text-center text-[var(--tt-muted)]">No terms match “{{ q }}”.</p>
+          <button v-if="hiddenCount" type="button" class="tt-btn self-center" @click="showAll = true">
+            Show all {{ matched.length }} terms <span class="lucide-chevron-down size-4" aria-hidden="true" />
+          </button>
+        </template>
       </section>
 
       <section class="flex flex-col gap-3">
@@ -50,7 +57,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ErrorMessage, call, createResource, dialog, toast } from 'frappe-ui'
+import { ErrorMessage, TextInput, call, createResource, dialog, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import PageHead from '@/components/PageHead.vue'
 import NewTermDialog from '@/components/terms/NewTermDialog.vue'
@@ -69,6 +76,18 @@ const terms = computed(() => (plans.data || []).filter((p) => p.campus === props
 const masterTotal = computed(() => Object.values(masters.data?.counts || {}).reduce((a, b) => a + b, 0))
 const showNew = ref(false)
 const router = useRouter()
+
+// newest first; older terms fold away once a campus has more than two rows of them
+const PAGE = 8
+const q = ref('')
+const showAll = ref(false)
+const matched = computed(() => {
+  const t = q.value.trim().toLowerCase()
+  return t ? terms.value.filter((p) => [p.plan_name, p.academic_year, p.status].some((v) => String(v || '').toLowerCase().includes(t))) : terms.value
+})
+const shownTerms = computed(() => (showAll.value || q.value.trim() ? matched.value : matched.value.slice(0, PAGE)))
+const hiddenCount = computed(() => matched.value.length - shownTerms.value.length)
+watch(() => props.campus, () => { q.value = ''; showAll.value = false })
 
 function deleteCampus() {
   const c = props.campus

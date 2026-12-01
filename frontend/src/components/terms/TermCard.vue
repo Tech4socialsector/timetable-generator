@@ -5,7 +5,7 @@
         <span class="lucide-calendar-days size-5" aria-hidden="true" />
       </span>
       <div class="min-w-0 flex-1">
-        <h3 class="truncate text-[16px] font-semibold">{{ term.plan_name }}</h3>
+        <h3 class="truncate text-[16px] font-semibold" :title="term.plan_name">{{ term.plan_name }}</h3>
         <p class="truncate text-[13.5px] text-[var(--tt-muted)]">{{ term.academic_year || 'Cycle not set' }}</p>
       </div>
       <span class="tt-pill" :class="term.running ? 'acc' : STATUS_PILL[term.status]">{{ term.running ? 'Generating' : term.status }}</span>
@@ -22,7 +22,7 @@
         <dd class="text-[20px] font-semibold tabular-nums">{{ t[1] }}</dd>
       </div>
     </dl>
-    <div class="flex items-center text-[12.5px] text-[var(--tt-muted)]">
+    <div class="mt-auto flex items-center text-[12.5px] text-[var(--tt-muted)]">
       <span>{{ term.start_date ? `${fmtDate(term.start_date)} to ${fmtDate(term.end_date)}` : 'Dates not set' }}</span>
       <span class="ml-auto inline-flex items-center gap-1 font-medium text-[var(--tt-accent)]">Open <span class="lucide-arrow-right size-3.5" aria-hidden="true" /></span>
     </div>

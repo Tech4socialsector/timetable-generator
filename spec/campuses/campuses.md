@@ -8,6 +8,15 @@ and its **terms** (`TT Plan`, one per timetable cycle).
   for people with create permission on `TT Campus`.
 - **Campus** (`/timetable/campuses/<campus>`): the campus's terms and Master Data counts.
 
+### Card layout
+Campus cards and term cards use `.tt-card-grid`: columns of at least 340px that keep their width
+(`auto-fill`), so a single card no longer stretches across the page. At 1280px with the side menu open
+that's 3 per row; on phones, 1. Cards in a row share a height, with the footer pinned to the bottom.
+A long term name is cut off with "…" and shown in full on hover.
+
+Terms are listed newest first. Past **8 terms**, the older ones are folded behind *Show all N terms*,
+and a search box (name, cycle or status) appears next to the Terms heading.
+
 ## New term dialog
 Opened from *New term* on the Campus page.
 
