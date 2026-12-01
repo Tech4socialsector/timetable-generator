@@ -187,22 +187,28 @@ def run_version(version: str):
 		result = _build(v.plan)
 		if not result.ok:
 			raise frappe.ValidationError("; ".join(i.message for i in result.errors[:5]))
-		_progress(version, {"stage": "building", "message": "Building the scheduling model"})
+		sc = result.scenario
+		# what the run works on, shown on Check & generate while it runs
+		info = {"data": {"sections": len(sc.sections), "cohorts": len(sc.cohorts), "faculty": len(sc.faculty), "rooms": len(sc.locations)}}
+		_progress(version, {"stage": "building", "message": "Building the scheduling model", **info})
 		weights = {k: cfg.get(k, 100) for k in WEIGHT_MAP}
 		model, build_log = runner.quiet(runner.build_model, result.scenario, weights, bool(cfg.get("cross_term_overlap", 1)), result.section_reqs, plan_week(v.plan))
+		proto = model.model.Proto()
+		info["model"] = {"variables": len(proto.variables), "constraints": len(proto.constraints), "penalties": len(model.penalties)}
 
 		hint = loads(frappe.db.get_value("TT Version", v.hint_from, "hint"), None) if v.hint_from else None
 		loaded, skipped = runner.apply_hint(model, hint)
 		solve_start = time.time()
+		info.update(hint_loaded=loaded, hint_skipped=skipped)
 		_progress(version, {"stage": "solving", "message": "Searching for a timetable", "sessions": len(model.session_vars), "started": solve_start,
-							"hint_loaded": loaded, "hint_skipped": skipped, "time_limit": v.time_limit, "elapsed": 0})  # fmt: skip
+							"time_limit": v.time_limit, "elapsed": 0, **info})  # fmt: skip
 
 		cancel_key = _cancel_key(version)
 
 		def on_tick(snap):
 			# runs in this (job) thread every few seconds while CP-SAT searches in its own threads
 			_progress(version, {"stage": "solving", "message": "Improving the timetable" if snap["solutions"] else "Searching for a timetable",
-								"time_limit": v.time_limit, "started": solve_start, "sessions": len(model.session_vars), **snap})  # fmt: skip
+								"time_limit": v.time_limit, "started": solve_start, "sessions": len(model.session_vars), **info, **snap})  # fmt: skip
 			return bool(frappe.cache.get_value(cancel_key))
 
 		res = runner.solve(
@@ -217,6 +223,7 @@ def run_version(version: str):
 		log = "\n".join(x for x in (build_log[-20000:], res.log[-40000:]) if x)
 		if res.entries:
 			_save_entries(v, result.scenario, res.entries)
+			_progress(version, {"stage": "checking", "message": "Checking the timetable for clashes", "solutions": res.solutions_found, "objective": res.objective, **info})
 			_store_checks(v.name, v.plan)
 		status = "Completed" if res.entries else ("Cancelled" if res.status == "CANCELLED" else "Failed")
 		error = None

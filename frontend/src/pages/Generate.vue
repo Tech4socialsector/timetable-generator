@@ -3,24 +3,50 @@
   <div class="tt-page tt-narrow space-y-6">
     <PageIntro title="Check & generate" icon="lucide-play" description="Validate the data, then let the solver build a clash-free timetable in the background." />
     <!-- Running -->
-    <section v-if="runningVersion" class="rounded-lg border border-outline-blue-2 bg-surface-blue-1 p-5">
-      <div class="flex items-center gap-3">
-        <Spinner class="size-5 text-ink-blue-7" />
-        <div>
-          <h2 class="font-medium text-ink-gray-9">Generating {{ runningLabel }}</h2>
-          <p class="text-sm text-ink-gray-6">{{ progress?.message || 'Waiting for the worker…' }}</p>
+    <section v-if="runningVersion" class="tt-card !gap-4 border-[var(--tt-accent)]">
+      <div class="flex items-start gap-3">
+        <Spinner class="mt-1 size-5 text-[var(--tt-accent)]" />
+        <div class="min-w-0 flex-1">
+          <h2 class="text-[17px] font-semibold">Generating {{ runningLabel }}</h2>
+          <p class="text-[14px] font-medium text-[var(--tt-accent-strong)]">{{ stepNow.title }}</p>
         </div>
-        <Button v-if="session.is_manager" class="ml-auto" theme="red" variant="subtle" label="Stop" :loading="cancelling" @click="cancel" />
+        <Button v-if="session.is_manager" theme="red" variant="subtle" label="Stop" :loading="cancelling" @click="cancel" />
       </div>
-      <Progress class="mt-4" :value="pct" size="md" />
-      <div class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <div><div class="text-xs text-ink-gray-5">Elapsed</div><div class="tabular-nums">{{ formatDuration(elapsed) }} / {{ formatDuration(progress?.time_limit) }}</div></div>
-        <div><div class="text-xs text-ink-gray-5">Timetables found</div><div class="tabular-nums">{{ progress?.solutions ?? 0 }}</div></div>
-        <div><div class="text-xs text-ink-gray-5">Penalty score</div><div class="tabular-nums">{{ formatNumber(progress?.objective) }}</div></div>
-        <div><div class="text-xs text-ink-gray-5">Sessions</div><div class="tabular-nums">{{ progress?.sessions ?? '—' }}</div></div>
+
+      <ol class="grid grid-cols-7 gap-1" aria-label="Steps">
+        <li v-for="(st, n) in STEPS" :key="st.key" class="flex flex-col gap-1">
+          <span class="h-1.5 rounded-full" :class="n < stepIndex ? 'bg-[var(--tt-brand)]' : n === stepIndex ? 'animate-pulse bg-[var(--tt-brand-2)]' : 'bg-[var(--tt-line-soft)]'" />
+          <span class="text-[11.5px] leading-tight" :class="n === stepIndex ? 'font-semibold text-[var(--tt-fg)]' : 'text-[var(--tt-muted)]'">{{ st.label }}</span>
+        </li>
+      </ol>
+
+      <p class="tt-notice !text-[13.5px]"><span class="ic lucide-info size-4 shrink-0" aria-hidden="true" /><span>{{ stepNow.explain }}</span></p>
+
+      <div class="tt-bar"><i :style="{ width: `${pct}%` }" /></div>
+      <div class="grid grid-cols-2 gap-3 text-[13.5px] sm:grid-cols-3 lg:grid-cols-6">
+        <div><div class="text-[12px] text-[var(--tt-muted)]">Elapsed</div><div class="tabular-nums">{{ formatDuration(elapsed) }} / {{ formatDuration(progress?.time_limit) }}</div></div>
+        <div><div class="text-[12px] text-[var(--tt-muted)]">Timetables found</div><div class="tabular-nums">{{ progress?.solutions ?? 0 }}</div></div>
+        <div><div class="text-[12px] text-[var(--tt-muted)]">Best penalty</div><div class="font-semibold tabular-nums">{{ formatNumber(progress?.objective) }}</div></div>
+        <div :title="'No timetable can score lower than this'"><div class="text-[12px] text-[var(--tt-muted)]">Best possible</div><div class="tabular-nums">{{ formatNumber(progress?.bound) }}</div></div>
+        <div :title="'How much lower the penalty could still go, at most'"><div class="text-[12px] text-[var(--tt-muted)]">Room to improve</div><div class="tabular-nums">{{ gap == null ? '—' : `≤ ${gap}%` }}</div></div>
+        <div><div class="text-[12px] text-[var(--tt-muted)]">Last improvement</div><div class="tabular-nums">{{ lastImproved == null ? '—' : `${formatDuration(lastImproved)} ago` }}</div></div>
       </div>
-      <p class="mt-3 text-xs text-ink-gray-5">Lower penalty is better. You can leave this page; the run continues on the server. Stopping keeps the best timetable found so far.</p>
-      <p v-if="progress?.stage === 'queued' && queuedLong" class="mt-2 text-sm text-ink-amber-7">Still queued. Make sure a background worker is running (<code>bench start</code> or the long-queue worker in production).</p>
+
+      <div v-if="chart" class="flex flex-col gap-1">
+        <div class="text-[12px] text-[var(--tt-muted)]">Penalty of each better timetable found (lower is better)</div>
+        <svg :viewBox="`0 0 ${chart.w} ${chart.h}`" class="h-20 w-full" preserveAspectRatio="none" role="img" :aria-label="`Penalty fell from ${formatNumber(chart.first)} to ${formatNumber(chart.last)}`">
+          <polyline :points="chart.points" fill="none" stroke="var(--tt-accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
+        </svg>
+        <div class="flex justify-between text-[11.5px] tabular-nums text-[var(--tt-muted)]"><span>{{ formatNumber(chart.first) }} at {{ formatDuration(chart.t0) }}</span><span>{{ formatNumber(chart.last) }} at {{ formatDuration(chart.t1) }}</span></div>
+      </div>
+
+      <p v-if="progress?.data" class="text-[12.5px] text-[var(--tt-muted)]">
+        Working on {{ progress.sessions ?? '…' }} sessions · {{ progress.data.sections }} sections · {{ progress.data.cohorts }} cohorts · {{ progress.data.faculty }} faculty · {{ progress.data.rooms }} rooms
+        <template v-if="progress.model"> · model of {{ formatNumber(progress.model.variables) }} variables, {{ formatNumber(progress.model.constraints) }} constraints and {{ formatNumber(progress.model.penalties) }} preference penalties</template>
+        <template v-if="progress.hint_loaded"> · started from a previous timetable ({{ progress.hint_loaded }} sessions reused)</template>.
+      </p>
+      <p class="text-[12px] text-[var(--tt-muted)]">You can leave this page; the run continues on the server. Stopping keeps the best timetable found so far.</p>
+      <p v-if="progress?.stage === 'queued' && queuedLong" class="tt-issue soft">Still queued. Make sure a background worker is running (<code>bench start</code> or the long-queue worker in production).</p>
     </section>
 
     <!-- Readiness -->
@@ -67,7 +93,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Badge, Button, Progress, Select, Spinner, TextInput, call, createResource, toast } from 'frappe-ui'
+import { Badge, Button, Select, Spinner, TextInput, call, createResource, toast } from 'frappe-ui'
 import IssueList from '@/components/IssueList.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
@@ -108,8 +134,52 @@ const elapsed = computed(() => {
 })
 const pct = computed(() => {
   const p = progress.value
-  if (!p || !p.time_limit) return p?.stage === 'saving' ? 100 : 2
-  return p.stage === 'saving' ? 100 : Math.min(99, Math.round((100 * elapsed.value) / p.time_limit))
+  if (!p || !p.time_limit) return ['saving', 'checking'].includes(p?.stage) ? 100 : 2
+  return ['saving', 'checking'].includes(p.stage) ? 100 : Math.min(99, Math.round((100 * elapsed.value) / p.time_limit))
+})
+// what the run is doing, step by step (stages from scheduler.run_version)
+const STEPS = [
+  { key: 'queued', label: 'Queued', title: 'Waiting to start', explain: 'The run is in the queue until a background worker picks it up.' },
+  { key: 'reading', label: 'Read data', title: 'Reading the term’s data', explain: 'Loading the courses, cohorts, faculty availability, rooms, categories and rules, and checking them again.' },
+  { key: 'building', label: 'Build model', title: 'Building the scheduling model', explain: 'Turning every session, room, cohort and rule into variables and constraints the solver can work with. Large terms take a minute.' },
+  { key: 'first', label: 'First timetable', title: 'Looking for a first timetable', explain: 'Searching for any timetable that meets every hard rule: no cohort, faculty or room clashes, rooms that fit, faculty only when available. On a large term this can take several minutes.' },
+  { key: 'improving', label: 'Improve', title: 'Improving the timetable', explain: '' },
+  { key: 'saving', label: 'Save', title: 'Saving the best timetable', explain: 'Writing the best timetable found as a new version.' },
+  { key: 'checking', label: 'Check clashes', title: 'Checking the timetable', explain: 'Re-checking the saved timetable for clashes so its issues show on Review and Timetable checks.' },
+]
+const stepKey = computed(() => {
+  const p = progress.value
+  if (!p || p.stage === 'queued') return 'queued'
+  if (p.stage === 'building') return p.message?.startsWith('Reading') ? 'reading' : 'building'
+  if (p.stage === 'solving') return p.solutions ? 'improving' : 'first'
+  return STEPS.some((x) => x.key === p.stage) ? p.stage : 'saving'
+})
+const stepIndex = computed(() => STEPS.findIndex((x) => x.key === stepKey.value))
+const stepNow = computed(() => {
+  const st = STEPS[stepIndex.value]
+  if (st.key !== 'improving') return st
+  const p = progress.value
+  return { ...st, explain: `${p.solutions} timetables found so far, each with a lower penalty than the last. Every one meets the hard rules; the solver is now reducing missed preferences (meeting slots, faculty rest and free days, gaps, balance, buildings, layouts). It keeps going until the time limit${gap.value != null ? ` or until it proves no better timetable exists (at most ${gap.value}% lower is still possible)` : ''}.` }
+})
+const gap = computed(() => {
+  const p = progress.value
+  if (p?.objective == null || p?.bound == null || p.objective <= 0) return null
+  return Math.max(0, Math.round((1000 * (p.objective - p.bound)) / p.objective) / 10)
+})
+const lastImproved = computed(() => {
+  const p = progress.value
+  return p?.last_at != null && p.stage === 'solving' ? Math.max(0, elapsed.value - p.last_at) : null
+})
+const chart = computed(() => {
+  const h = progress.value?.history
+  if (!h || h.length < 2) return null
+  const w = 600, ht = 80
+  const t0 = h[0][0], t1 = h[h.length - 1][0] || 1
+  const vals = h.map((x) => x[1])
+  const lo = Math.min(...vals), hi = Math.max(...vals)
+  // higher penalty at the top, so each improvement steps the line down
+  const pts = h.map(([t, v]) => `${((t - t0) / Math.max(1e-6, t1 - t0)) * w},${hi === lo ? ht / 2 : 4 + ((hi - v) / (hi - lo)) * (ht - 8)}`)
+  return { w, h: ht, points: pts.join(' '), first: vals[0], last: vals[vals.length - 1], t0, t1 }
 })
 const queuedSince = ref(Date.now())
 const now = ref(Date.now())

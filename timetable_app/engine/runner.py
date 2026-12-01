@@ -172,7 +172,13 @@ class _Tracker(cp_model.CpSolverSolutionCallback):
 		self.history.append((round(time.time() - self.t0, 1), self.objective))
 
 	def snapshot(self) -> dict:
-		return {"solutions": self.count, "objective": self.objective, "bound": self.bound, "elapsed": time.time() - self.t0}
+		h = self.history
+		step = max(1, len(h) // 40)  # keep the progress payload small: about 40 points for the chart
+		points = [list(p) for p in h[::step]] + ([list(h[-1])] if h and (len(h) - 1) % step else [])
+		return {
+			"solutions": self.count, "objective": self.objective, "bound": self.bound, "elapsed": time.time() - self.t0,
+			"first_at": h[0][0] if h else None, "last_at": h[-1][0] if h else None, "history": points,
+		}  # fmt: skip
 
 
 def solve(

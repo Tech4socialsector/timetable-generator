@@ -208,6 +208,9 @@ class TimetableIntegration(unittest.TestCase):
 		for c in calls:
 			self.assertEqual((c.kwargs.get("doctype"), c.kwargs.get("docname")), ("TT Version", v))
 			self.assertIsNone(c.kwargs.get("room"))  # never the site-wide room
+		stages = [c.args[1].get("stage") for c in calls]
+		self.assertIn("checking", stages)  # the saved timetable is re-checked as its own step
+		self.assertTrue(any(c.args[1].get("model", {}).get("variables") for c in calls))  # model size is reported
 
 	def test_preferences_switched_off(self):
 		import json
