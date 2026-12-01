@@ -40,6 +40,7 @@ def get_summary(campus: str | None = None) -> dict:
 		"counts": counts,
 		"can_edit": {key: bool(frappe.has_permission(dt, "create")) for key, dt in MASTER_DOCTYPES.items()},
 		"can_add_campus": bool(frappe.has_permission("TT Campus", "create")),
+		"can_delete_campus": bool(campus and frappe.has_permission("TT Campus", "delete", campus)),
 	}
 
 
@@ -107,3 +108,38 @@ def copy_from_plan(plan: str, campus: str) -> dict:
 		add("slots", "slot_index", {"slot_index": s.slot_index, "label": s.label, "regular": s.regular,
 									"start_time": _hhmm(s.start_time) or None, "end_time": _hhmm(s.end_time) or None})  # fmt: skip
 	return {"created": created, "existing": existing}
+
+
+# children before the records they link to (cohort -> programme -> school, faculty -> school)
+_DELETE_ORDER = ("TT Cohort", "TT Faculty Master", "TT Programme Master", "TT School", "TT Room Master", "TT Time Slot")
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_campus(campus: str) -> dict:
+	"""Delete a campus and its Master Data. Refused while the campus has terms or people limited to it."""
+	_check_campus(campus)
+	frappe.get_doc("TT Campus", campus).check_permission("delete")
+	# counted for every user, not only the ones this user can see: a hidden term still blocks the delete
+	terms = frappe.db.count("TT Plan", {"campus": campus})
+	if terms:
+		frappe.throw(
+			_("{0} has {1} term(s). Delete or move its terms first, then delete the campus.").format(campus, terms),
+			frappe.LinkExistsError,
+		)
+	people = frappe.db.count("User Permission", {"allow": "TT Campus", "for_value": campus})
+	if people:
+		# removing the restriction would give these people every campus, so they are changed by hand
+		frappe.throw(
+			_("{0} person(s) are limited to {1}. Change their campus access in Settings → Roles first.").format(people, campus),
+			frappe.LinkExistsError,
+		)
+	deleted = {}
+	for dt in _DELETE_ORDER:
+		names = frappe.get_all(dt, filters={"campus": campus}, pluck="name")
+		if names and not frappe.has_permission(dt, "delete"):
+			frappe.throw(_("You do not have permission to delete {0} records.").format(_(dt)), frappe.PermissionError)
+		for name in names:
+			frappe.delete_doc(dt, name)
+		deleted[dt] = len(names)
+	frappe.delete_doc("TT Campus", campus)
+	return {"campus": campus, "deleted": deleted}

@@ -7,6 +7,7 @@
         <p>The campus's terms (one per timetable cycle) and the Master Data they all share.</p>
       </div>
       <div class="tt-actions items-center">
+        <button v-if="masters.data?.can_delete_campus" type="button" class="tt-btn danger" @click="deleteCampus"><span class="lucide-trash-2 size-[18px]" aria-hidden="true" /> Delete campus</button>
         <router-link class="tt-btn" :to="{ name: 'MasterData', query: { campus } }"><span class="lucide-database size-[18px]" aria-hidden="true" /> Master Data</router-link>
         <button v-if="session.is_manager" type="button" class="tt-btn primary" @click="showNew = true"><span class="lucide-plus size-[18px]" aria-hidden="true" /> New term</button>
       </div>
@@ -49,7 +50,8 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ErrorMessage, createResource } from 'frappe-ui'
+import { ErrorMessage, call, createResource, dialog, toast } from 'frappe-ui'
+import { useRouter } from 'vue-router'
 import PageHead from '@/components/PageHead.vue'
 import NewTermDialog from '@/components/terms/NewTermDialog.vue'
 import TermCard from '@/components/terms/TermCard.vue'
@@ -66,4 +68,35 @@ watch(() => props.campus, (c) => masters.submit({ campus: c }).catch(() => {}), 
 const terms = computed(() => (plans.data || []).filter((p) => p.campus === props.campus).sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || ''))))
 const masterTotal = computed(() => Object.values(masters.data?.counts || {}).reduce((a, b) => a + b, 0))
 const showNew = ref(false)
+const router = useRouter()
+
+function deleteCampus() {
+  const c = props.campus
+  if (terms.value.length) {
+    // the server refuses too; say why before asking for the name
+    return dialog.confirm({
+      title: `${c} still has terms`,
+      message: `Delete or move its ${terms.value.length} ${terms.value.length === 1 ? 'term' : 'terms'} first, then delete the campus.`,
+      icon: 'lucide-info',
+      actions: [{ label: 'OK', variant: 'solid' }],
+    })
+  }
+  dialog.prompt({
+    title: `Delete ${c} campus?`,
+    message: masterTotal.value
+      ? `This deletes the campus and its ${masterTotal.value} Master Data ${masterTotal.value === 1 ? 'record' : 'records'} (schools, programmes, cohorts, rooms, faculty, slots). It cannot be undone.`
+      : 'This deletes the campus. It cannot be undone.',
+    theme: 'red',
+    fields: [{
+      name: 'confirm', label: `Type ${c} to confirm`, placeholder: c, required: true,
+      validate: (v) => ((v || '').trim() === c ? null : `Type ${c} exactly.`),
+    }],
+    confirmLabel: 'Delete campus',
+    onConfirm: async () => {
+      await call('timetable_app.api.master_data.delete_campus', { campus: c })
+      toast.success(`${c} deleted`)
+      router.push({ name: 'Campuses' })
+    },
+  })
+}
 </script>

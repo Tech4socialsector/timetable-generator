@@ -84,6 +84,50 @@ class MasterData(unittest.TestCase):
 		self.assertFalse(any(again["created"].values()), again)
 		self.assertEqual(again["existing"], first["created"])
 
+	# ------------------------------------------------------------------ delete a campus
+	def test_delete_campus_with_master_data(self):
+		from timetable_app.api import master_data
+
+		s = self._school()
+		p = frappe.get_doc({"doctype": "TT Programme Master", "campus": self.campus, "program_id": "madev", "school": s.name}).insert()
+		frappe.get_doc({"doctype": "TT Cohort", "campus": self.campus, "cohort_id": "madev26", "programme": p.name}).insert()
+		frappe.get_doc({"doctype": "TT Time Slot", "campus": self.campus, "slot_index": 1, "start_time": "9:00", "end_time": "10:00"}).insert()
+		other_school = self._school(campus=self.other)
+		self.assertTrue(master_data.get_summary(self.campus)["can_delete_campus"])
+
+		res = master_data.delete_campus(self.campus)
+		self.assertEqual((res["deleted"]["TT School"], res["deleted"]["TT Cohort"], res["deleted"]["TT Time Slot"]), (1, 1, 1))
+		self.assertFalse(frappe.db.exists("TT Campus", self.campus))
+		for dt in master_data.MASTER_DOCTYPES.values():
+			self.assertFalse(frappe.db.exists(dt, {"campus": self.campus}), dt)
+		self.assertTrue(frappe.db.exists("TT School", other_school.name))  # other campuses are untouched
+
+	def test_delete_campus_refused_with_terms_or_limited_people(self):
+		from timetable_app.api import data_io, master_data
+
+		plan = data_io.create_plan(f"_TT Test {frappe.generate_hash(length=6)}", campus=self.campus)
+		with self.assertRaises(frappe.LinkExistsError):
+			master_data.delete_campus(self.campus)
+		self.assertTrue(frappe.db.exists("TT Plan", plan))
+
+		user = frappe.get_doc({"doctype": "User", "email": f"del-{frappe.generate_hash(length=6)}@example.com", "first_name": "Del", "send_welcome_email": 0}).insert()
+		frappe.get_doc({"doctype": "User Permission", "user": user.name, "allow": "TT Campus", "for_value": self.other, "apply_to_all_doctypes": 1}).insert()
+		with self.assertRaises(frappe.LinkExistsError):
+			master_data.delete_campus(self.other)
+		self.assertTrue(frappe.db.exists("TT Campus", self.other))
+
+	def test_delete_campus_needs_delete_permission(self):
+		from timetable_app.api import master_data
+
+		user = frappe.get_doc({"doctype": "User", "email": f"view-{frappe.generate_hash(length=6)}@example.com", "first_name": "View", "send_welcome_email": 0}).insert()
+		user.add_roles("Timetable Viewer")
+		frappe.set_user(user.name)
+		self.assertFalse(master_data.get_summary(self.campus)["can_delete_campus"])
+		with self.assertRaises(frappe.PermissionError):
+			master_data.delete_campus(self.campus)
+		frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.exists("TT Campus", self.campus))
+
 	# ------------------------------------------------------------------ Excel upload
 	def _file(self, sheets):
 		from timetable_app.engine.workbook import write_workbook

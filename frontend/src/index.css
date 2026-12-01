@@ -54,6 +54,8 @@ body { -webkit-font-smoothing: antialiased; }
 .tt-btn:hover { border-color: var(--tt-faint); }
 .tt-btn.primary { background: var(--tt-accent); border-color: var(--tt-accent); color: var(--tt-on-accent); }
 .tt-btn.primary:hover { background: var(--tt-accent-strong); border-color: var(--tt-accent-strong); }
+.tt-btn.danger { color: var(--tt-bad); }
+.tt-btn.danger:hover { border-color: var(--tt-bad); background: var(--tt-bad-soft); }
 .tt-btn.sm { min-height: 32px; padding: 0 10px; font-size: 13px; }
 .tt-btn:disabled { opacity: .5; cursor: not-allowed; }
 .tt-btn.primary:disabled:hover { background: var(--tt-accent); border-color: var(--tt-accent); }
