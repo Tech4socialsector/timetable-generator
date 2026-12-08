@@ -1,9 +1,9 @@
 <template>
-  <PageHead title="Meetings">
+  <PageHead title="Meeting Slots">
     <Button v-if="canEdit" variant="solid" icon-left="lucide-plus" label="New meeting slot" @click="edit(null)" />
   </PageHead>
   <div class="tt-page space-y-4">
-    <PageIntro title="Meetings" icon="lucide-calendar-clock" description="Programme meeting and seminar slots that classes should avoid." />
+    <PageIntro title="Meeting Slots" icon="lucide-calendar-clock" description="Programme meeting and seminar slots that classes should avoid." />
     <PendingNote :count="pendingCount" />
     <p class="max-w-3xl text-sm text-ink-gray-6">
       Programme meeting and seminar slots. The solver avoids scheduling classes of that programme in these slots (high-priority preference).
@@ -49,14 +49,14 @@ const opt = computed(() => plan.options.data || {})
 // The workbook's Meeting Slots sheet, in the same order.
 const columns = [
   { key: 'program_id', label: 'Programme', width: 9, sticky: true, class: 'font-medium text-ink-gray-9' },
-  { key: 'term_id', label: 'Sub-term', width: 13 },
+  { key: 'term_id', label: 'Term', width: 13 },
   { key: 'meeting_slots', label: 'Meeting slots', width: 26, sortable: false },
   { key: 'attendee_type', label: 'Attendees', width: 10 },
   { key: 'description', label: 'Description', width: 14 },
 ]
 const fields = computed(() => [
   { fieldname: 'program_id', label: 'Programme', type: 'select', reqd: true, options: [{ label: 'GLOBAL (all programmes)', value: 'GLOBAL' }, ...(opt.value.programmes || []).map((p) => ({ label: `${p.program_name} (${p.program_id})`, value: p.program_id }))] },
-  { fieldname: 'term_id', label: 'Sub-term', type: 'select', options: [{ label: 'Whole term', value: 'FULL' }, ...(opt.value.terms || []).map((t) => ({ label: t.term_id, value: t.term_id }))] },
+  { fieldname: 'term_id', label: 'Term', type: 'select', options: [{ label: 'Whole semester', value: 'FULL' }, ...(opt.value.terms || []).map((t) => ({ label: t.term_id, value: t.term_id }))] },
   { fieldname: 'attendee_type', label: 'Attendees', type: 'select', options: Object.entries(attendee).map(([value, label]) => ({ label, value })) },
   { fieldname: 'description', label: 'Description' },
   { fieldname: 'meeting_slots', label: 'Meeting slots', type: 'slots', reqd: true },

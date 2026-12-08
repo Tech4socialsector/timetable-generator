@@ -62,7 +62,7 @@
           <dt class="text-[var(--tt-muted)]">Room</dt><dd>{{ e.room_name || e.room_id || 'No room' }}</dd>
           <dt class="text-[var(--tt-muted)]">Faculty</dt><dd>{{ e.faculty_ids.map((f) => ents.data.faculty[f] || f).join(', ') || '—' }}</dd>
           <dt class="text-[var(--tt-muted)]">Cohorts</dt><dd>{{ e.cohorts.join(', ') || '—' }}</dd>
-          <dt class="text-[var(--tt-muted)]">Sub-term</dt><dd>{{ e.term_id }}</dd>
+          <dt class="text-[var(--tt-muted)]">Term</dt><dd>{{ e.term_id }}</dd>
           <dt class="text-[var(--tt-muted)]">Category</dt><dd>{{ e.category || '—' }}</dd>
         </dl>
       </div>

@@ -18,7 +18,7 @@
           <span class="lucide-file-spreadsheet size-[18px]" aria-hidden="true" /> Upload Excel
         </button>
         <button v-if="canCopy" type="button" class="tt-btn" @click="copyOpen = true">
-          <span class="lucide-copy size-[18px]" aria-hidden="true" /> Copy from a term
+          <span class="lucide-copy size-[18px]" aria-hidden="true" /> Copy from a semester plan
         </button>
       </div>
     </div>
@@ -39,10 +39,10 @@
       :can-edit="!!summary.data.can_edit[active]" @changed="refresh" />
 
     <MasterUpload v-if="campus" v-model:open="uploadOpen" :campus="campus" @imported="afterImport" />
-    <Dialog v-model:open="copyOpen" title="Copy master data from a term" size="md">
+    <Dialog v-model:open="copyOpen" title="Copy master data from a semester plan" size="md">
       <div class="space-y-4">
-        <p class="text-p-sm text-ink-gray-6">Adds the term’s schools, programmes, cohorts, rooms, faculty and slots to <b>{{ campus }}</b>. Records that already exist are left unchanged.</p>
-        <Select v-model="copyPlan" class="w-full" label="Term" :options="(plans.data || []).map((p) => ({ label: p.plan_name, value: p.name }))" placeholder="Choose a term" />
+        <p class="text-p-sm text-ink-gray-6">Adds the semester plan’s schools, programmes, cohorts, rooms, faculty and slots to <b>{{ campus }}</b>. Records that already exist are left unchanged.</p>
+        <Select v-model="copyPlan" class="w-full" label="Semester plan" :options="(plans.data || []).map((p) => ({ label: p.plan_name, value: p.name }))" placeholder="Choose a semester plan" />
         <ErrorMessage :message="copyError" />
         <div class="flex justify-end gap-2">
           <Button label="Cancel" @click="copyOpen = false" />

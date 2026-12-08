@@ -128,9 +128,9 @@ def import_workbook(plan: str, file_url: str, import_timetable: int = 0) -> dict
 	if frappe.db.get_value("TT Plan", plan, "frozen"):
 		frappe.throw(_("This cycle is frozen. Unfreeze it before uploading data."))
 	if frappe.db.get_value("TT Plan", plan, "status") == "Finalised":
-		frappe.throw(_("This term is finalised. Reopen it before importing data."))
+		frappe.throw(_("This semester plan is finalised. Reopen it before importing data."))
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):
-		frappe.throw(_("A timetable is being generated for this term. Wait for it to finish or cancel it."))
+		frappe.throw(_("A timetable is being generated for this semester plan. Wait for it to finish or cancel it."))
 	content = _file_bytes(file_url)
 	rows = read_workbook(content)
 	missing = [s for s in ("Sections", "Faculty", "Rooms", "Categories") if s not in rows]

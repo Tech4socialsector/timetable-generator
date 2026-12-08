@@ -34,7 +34,7 @@ class TTPlan(Document):
 	def validate(self):
 		self.plan_name = (self.plan_name or "").strip()
 		if self.start_date and self.end_date and getdate(self.end_date) < getdate(self.start_date):
-			frappe.throw(_("The term ends before it starts."))
+			frappe.throw(_("The semester plan ends before it starts."))
 		self.set_default_slots()
 		self.validate_week()
 		self._week_change = self.detect_week_change()
@@ -150,7 +150,7 @@ class TTPlan(Document):
 
 	def on_trash(self):
 		if frappe.db.exists("TT Version", {"plan": self.name, "run_status": ("in", ["Queued", "Running"])}):
-			frappe.throw(_("A timetable is being generated for this term. Cancel it first."))
+			frappe.throw(_("A timetable is being generated for this semester plan. Cancel it first."))
 		frappe.db.set_value("TT Plan", self.name, "active_version", None, update_modified=False)
 		for dt in PLAN_DOCTYPES:
 			frappe.db.delete(dt, {"plan": self.name})

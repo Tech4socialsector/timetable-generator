@@ -123,7 +123,7 @@ def delete_campus(campus: str) -> dict:
 	terms = frappe.db.count("TT Plan", {"campus": campus})
 	if terms:
 		frappe.throw(
-			_("{0} has {1} term(s). Delete or move its terms first, then delete the campus.").format(campus, terms),
+			_("{0} has {1} semester plan(s). Delete or move them first, then delete the campus.").format(campus, terms),
 			frappe.LinkExistsError,
 		)
 	people = frappe.db.count("User Permission", {"allow": "TT Campus", "for_value": campus})

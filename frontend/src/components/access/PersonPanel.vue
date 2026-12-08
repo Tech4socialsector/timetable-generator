@@ -10,7 +10,7 @@
       <section class="flex flex-col gap-2">
         <div>
           <h3 class="text-sm font-semibold text-ink-gray-9">Campuses</h3>
-          <p class="text-xs text-ink-gray-5">Which campuses’ terms and Master Data they can see. Leave empty for all campuses.</p>
+          <p class="text-xs text-ink-gray-5">Which campuses’ semester plans and Master Data they can see. Leave empty for all campuses.</p>
         </div>
         <MultiSelect v-model="draft.campuses" :options="campuses.map((c) => ({ label: c, value: c }))" placeholder="All campuses" class="w-full" aria-label="Campuses" />
       </section>

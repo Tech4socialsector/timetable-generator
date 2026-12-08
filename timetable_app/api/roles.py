@@ -27,10 +27,10 @@ SUBMIT_ONLY = {"submit", "cancel", "amend"}
 NEEDS = {"write": ["read"], "create": ["read", "write"], "delete": ["read"], "submit": ["read", "write"],
 		 "cancel": ["read", "write", "submit"], "amend": ["read", "write", "submit", "cancel"]}  # fmt: skip
 # what the screens call these record types (APU wording: a plan is a "Term", its terms are "Sub-terms")
-LABELS = {"TT Plan": "Term", "TT Term": "Sub-term"}
+LABELS = {"TT Plan": "Semester plan", "TT Term": "Term"}
 SCREENS = {
-	"TT Plan": "Terms", "TT Section": "Course list", "TT Faculty": "Faculty availability", "TT Room": "Classrooms & labs",
-	"TT Category": "Course categories", "TT Meeting": "Meetings", "TT Term": "Term setup", "TT Programme": "Term setup",
+	"TT Plan": "Semester plans", "TT Section": "Course Plan", "TT Faculty": "Faculty availability", "TT Room": "Classrooms & labs",
+	"TT Category": "Categories", "TT Meeting": "Meeting Slots", "TT Term": "Semester plan setup", "TT Programme": "Semester plan setup",
 	"TT Version": "Versions & approval", "TT Entry": "Review & adjust", "TT Settings": "Settings", "TT Campus": "Master Data",
 	"TT School": "Master Data", "TT Programme Master": "Master Data", "TT Cohort": "Master Data", "TT Room Master": "Master Data",
 	"TT Faculty Master": "Master Data", "TT Time Slot": "Master Data",

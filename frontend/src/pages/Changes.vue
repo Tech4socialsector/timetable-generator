@@ -147,7 +147,7 @@ async function setVerification(on) {
 function freeze() {
   dialog.confirm({
     title: 'Freeze this cycle?',
-    message: 'Courses, categories, faculty, rooms, meetings and terms can no longer be changed or uploaded until the cycle is unfrozen. Generating and approving timetables still works.',
+    message: 'Courses, categories, faculty, rooms, meeting slots and terms can no longer be changed or uploaded until the cycle is unfrozen. Generating and approving timetables still works.',
     confirmLabel: 'Freeze',
     onConfirm: async () => {
       await api('timetable_app.api.changes.freeze', { plan: plan.name }, { silent: true })

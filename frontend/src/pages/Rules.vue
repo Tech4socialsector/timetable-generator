@@ -57,7 +57,7 @@
       <h2 class="font-medium text-ink-gray-8">Solver</h2>
       <div class="grid gap-4 sm:grid-cols-2">
         <TextInput v-model.number="form.time_limit" type="number" label="Time limit (minutes)" :disabled="!canEdit"
-          description="Large terms need 30–90 minutes to find a good timetable. The best timetable found so far is kept." />
+          description="Large semester plans need 30–90 minutes to find a good timetable. The best timetable found so far is kept." />
         <TextInput v-model.number="form.num_workers" type="number" label="Solver threads" :disabled="!canEdit" description="CPU cores used while generating (1–64)." />
       </div>
     </section>

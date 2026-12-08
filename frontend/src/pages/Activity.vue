@@ -4,7 +4,7 @@
     <div class="tt-ph">
       <div>
         <h1>Activity &amp; messages</h1>
-        <p>Every change made in this cycle, who made it, and the emails sent about the term and its timetables.</p>
+        <p>Every change made in this cycle, who made it, and the emails sent about the semester plan and its timetables.</p>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-3">
@@ -34,7 +34,7 @@
         </section>
       </template>
       <section v-else class="tt-card">
-        <p v-if="!res.data.messages.length" class="text-[13.5px] text-[var(--tt-muted)]">No emails have been sent about this term or its timetables.</p>
+        <p v-if="!res.data.messages.length" class="text-[13.5px] text-[var(--tt-muted)]">No emails have been sent about this semester plan or its timetables.</p>
         <div v-else class="tt-tbl-wrap">
           <table class="tt-tbl">
             <thead><tr><th>Subject</th><th>To</th><th>Sent</th><th>Status</th></tr></thead>

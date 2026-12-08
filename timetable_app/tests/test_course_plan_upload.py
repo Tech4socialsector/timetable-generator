@@ -62,6 +62,19 @@ class CoursePlanUpload(unittest.TestCase):
 
 		return course_plan.import_upload(self.plan, self._file(content))
 
+	def test_si_no_is_kept_and_never_changes(self):
+		def book(rows):
+			cols = ["SI no", *INPUT_SHEETS["Sections"]]
+			return write_workbook(to_file_sheets({"Sections": (cols, [[r.get(c) for c in cols] for r in rows])}))
+
+		def si(code):
+			return frappe.db.get_value("TT Section", {"plan": self.plan, "course_code": code}, "serial_no") or None
+
+		self._upload(book([{**_sec("C1"), "SI no": "7"}, _sec("C2")]))
+		self.assertEqual((si("C1"), si("C2")), ("7", None))  # stored on add
+		self._upload(book([{**_sec("C1"), "SI no": "99"}, {**_sec("C2"), "SI no": "8"}]))
+		self.assertEqual((si("C1"), si("C2")), ("7", "8"))  # set once: kept; missing: filled in
+
 	def test_first_upload_adds_and_fills_from_master(self):
 		from timetable_app.api import course_plan
 

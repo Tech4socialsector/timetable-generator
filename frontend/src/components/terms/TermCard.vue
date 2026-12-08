@@ -11,7 +11,7 @@
       <span class="tt-pill" :class="term.running ? 'acc' : STATUS_PILL[term.status]">{{ term.running ? 'Generating' : term.status }}</span>
     </div>
     <div>
-      <div class="mb-1.5 flex justify-between text-[12.5px] text-[var(--tt-muted)]"><span>Term progress</span><span class="tabular-nums">{{ term.progress }} of 8 steps</span></div>
+      <div class="mb-1.5 flex justify-between text-[12.5px] text-[var(--tt-muted)]"><span>Progress</span><span class="tabular-nums">{{ term.progress }} of 8 steps</span></div>
       <div class="flex gap-1" role="img" :aria-label="`${term.progress} of 8 steps complete`">
         <span v-for="n in 8" :key="n" class="h-1.5 flex-1 rounded-full" :class="n <= term.progress ? 'bg-[var(--tt-brand)]' : n === term.progress + 1 ? 'bg-[var(--tt-brand-2)]' : 'bg-[var(--tt-line-soft)]'" />
       </div>

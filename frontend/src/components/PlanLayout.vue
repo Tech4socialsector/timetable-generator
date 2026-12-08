@@ -1,7 +1,7 @@
 <template>
   <AppShell>
     <div v-if="planCtx.overview.error" class="p-8">
-      <Alert theme="red" title="Could not open this term" :description="errorMessage(planCtx.overview.error)">
+      <Alert theme="red" title="Could not open this semester plan" :description="errorMessage(planCtx.overview.error)">
         <template #actions><Button label="All campuses" :route="{ name: 'Campuses' }" /></template>
       </Alert>
     </div>

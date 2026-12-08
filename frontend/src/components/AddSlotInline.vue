@@ -6,8 +6,8 @@
     <!-- not a <form>: this sits inside the record form, and nested forms would submit the record -->
     <div v-else class="space-y-3 rounded-lg border border-outline-gray-2 bg-surface-gray-1 p-3" role="group" aria-label="Add time slot" @keydown.enter.prevent.stop="save">
       <div class="text-xs text-ink-gray-6">
-        Adds a slot at the end of <b>every day</b> of this term ({{ week.days.join(', ') }}).
-        To reorder slots or change days use <router-link class="underline" :to="{ name: 'PlanSetup', params: { plan: plan.name } }">Term setup</router-link>.
+        Adds a slot at the end of <b>every day</b> of this semester plan ({{ week.days.join(', ') }}).
+        To reorder slots or change days use <router-link class="underline" :to="{ name: 'PlanSetup', params: { plan: plan.name } }">Semester plan setup</router-link>.
       </div>
       <div class="grid gap-3 sm:grid-cols-4">
         <TextInput ref="nameInput" v-model="form.label" class="sm:col-span-2" label="Slot name" placeholder="e.g. Late evening" required />

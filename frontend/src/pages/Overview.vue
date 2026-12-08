@@ -7,7 +7,7 @@
         <p>{{ subtitle }}</p>
       </div>
       <div class="tt-actions">
-        <router-link class="tt-btn" :to="to('Sections')"><span class="lucide-book-open size-[18px]" aria-hidden="true" /> Course list</router-link>
+        <router-link class="tt-btn" :to="to('Sections')"><span class="lucide-book-open size-[18px]" aria-hidden="true" /> Course Plan</router-link>
         <router-link class="tt-btn primary" :to="nextStep ? to(nextStep.route) : to('Reports')">
           {{ nextStep ? `Next: ${nextStep.label}` : 'Open outputs' }} <span class="lucide-arrow-right size-[18px]" aria-hidden="true" />
         </router-link>
@@ -21,7 +21,7 @@
     </div>
     <div v-else-if="ov?.plan.status === 'Finalised'" class="tt-notice">
       <span class="ic lucide-badge-check size-[18px] shrink-0" aria-hidden="true" />
-      <span class="flex-1">This term is finalised. The approved timetable is published and data is locked until the term is reopened.</span>
+      <span class="flex-1">This semester plan is finalised. The approved timetable is published and data is locked until the semester plan is reopened.</span>
     </div>
 
     <div v-if="dash.error" class="tt-card"><ErrorMessage :message="errorMessage(dash.error)" /></div>
@@ -56,7 +56,7 @@
               <div class="t"><span class="!text-[var(--tt-fg)]">{{ a.message }}</span><span class="!text-xs">{{ a.by }}</span></div>
             </div>
           </div>
-          <p v-else class="tt-muted text-[13.5px]">Nothing has changed in this term yet.</p>
+          <p v-else class="tt-muted text-[13.5px]">Nothing has changed in this semester plan yet.</p>
         </section>
       </div>
 

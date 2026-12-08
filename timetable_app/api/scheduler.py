@@ -84,13 +84,13 @@ def _check_programme(plan: str, programme: str | None, keep_from: str | None) ->
 	if not programme:
 		return None
 	if not frappe.db.exists("TT Programme", {"plan": plan, "program_id": programme}):
-		frappe.throw(_("Programme {0} is not part of this term.").format(programme))
+		frappe.throw(_("Programme {0} is not part of this semester plan.").format(programme))
 	if not _programme_section_keys(plan, programme):
-		frappe.throw(_("Programme {0} has no courses in this term.").format(programme))
+		frappe.throw(_("Programme {0} has no courses in this semester plan.").format(programme))
 	if keep_from:
 		kv = check_version(keep_from)
 		if kv.plan != plan:
-			frappe.throw(_("The version to keep other programmes from belongs to another term."))
+			frappe.throw(_("The version to keep other programmes from belongs to another semester plan."))
 		if kv.run_status != "Completed":
 			frappe.throw(_("Keep other programmes from a completed version."))
 	return programme
@@ -174,10 +174,10 @@ def generate(
 	check_plan(plan, "write")
 	require_manager()
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):
-		frappe.throw(_("A timetable is already being generated for this term."))
+		frappe.throw(_("A timetable is already being generated for this semester plan."))
 	p = frappe.get_doc("TT Plan", plan)
 	if p.status == "Finalised":
-		frappe.throw(_("This term is finalised. Reopen it to generate new versions."))
+		frappe.throw(_("This semester plan is finalised. Reopen it to generate new versions."))
 
 	programme = _check_programme(plan, programme, keep_from)
 	result = _build(plan, None if keep_from else programme)
@@ -191,7 +191,7 @@ def generate(
 	if hint_from:
 		hv = check_version(hint_from)
 		if hv.plan != plan:
-			frappe.throw(_("The starting version belongs to another term."))
+			frappe.throw(_("The starting version belongs to another semester plan."))
 
 	# switched-off preferences run with weight 0; the version records which were off
 	off = set(split_list(p.get("preferences_off") or ""))

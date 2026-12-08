@@ -34,7 +34,7 @@
         <aside class="flex w-full shrink-0 flex-col gap-4 xl:w-80">
           <section class="tt-card !gap-2">
             <h2 class="text-[15px] font-semibold">Holidays</h2>
-            <p v-if="!ctx.data?.holidays.length" class="text-[13px] text-[var(--tt-muted)]">None set. They are kept on the Term calendar.</p>
+            <p v-if="!ctx.data?.holidays.length" class="text-[13px] text-[var(--tt-muted)]">None set. They are kept on the Semester calendar.</p>
             <ul v-else class="flex flex-col gap-1.5 text-[13.5px]">
               <li v-for="h in ctx.data.holidays" :key="h.date" class="flex justify-between gap-2"><span>{{ h.description }}</span><span class="text-[var(--tt-muted)] tabular-nums">{{ formatDate(h.date) }}</span></li>
             </ul>

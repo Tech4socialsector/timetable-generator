@@ -26,7 +26,7 @@ from timetable_app.school_scope import school_access
 from timetable_app.timetable_generator.utils import DAY_FIELDS
 
 SHEETS = ("Categories", "Sections")  # internal names; "Sections" is the Course_Plan sheet
-SECTION_FIELDS = [k for k in section_values({}) if k not in ("serial_no",)]
+SECTION_FIELDS = list(section_values({}))
 CATEGORY_FIELDS = list(category_values({}))
 
 
@@ -40,9 +40,9 @@ def _check_upload(plan: str):
 	if frappe.db.get_value("TT Plan", plan, "frozen"):
 		frappe.throw(_("This cycle is frozen. Unfreeze it before uploading data."))
 	if frappe.db.get_value("TT Plan", plan, "status") == "Finalised":
-		frappe.throw(_("This term is finalised. Reopen it before uploading data."))
+		frappe.throw(_("This semester plan is finalised. Reopen it before uploading data."))
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):
-		frappe.throw(_("A timetable is being generated for this term. Wait for it to finish or cancel it."))
+		frappe.throw(_("A timetable is being generated for this semester plan. Wait for it to finish or cancel it."))
 
 
 def _read(file_url: str) -> tuple[dict[str, list[dict]], list[str]]:
@@ -62,7 +62,6 @@ def _provided(values: dict, row: dict, kind: str) -> dict:
 		k: v for k, v in values.items() if v not in (None, "") and not (isinstance(v, int | float) and v == 0)
 	}
 	if kind == "Sections":
-		out.pop("serial_no", None)
 		if not col(row, "term_id"):
 			out.pop("term_id", None)  # section_values() fills FULL for an empty cell
 	return out
@@ -137,10 +136,10 @@ def _plan_items(plan: str, rows: dict[str, list[dict]]) -> list[dict]:
 			current = index[sheet].get(key)
 			given = _provided(values, r, sheet)
 			if not current:
-				item.update(
-					action="add", values=values if sheet == "Categories" else {**values, "serial_no": None}
-				)
+				item.update(action="add", values=values)
 				continue
+			if sheet == "Sections" and current.get("serial_no"):
+				given.pop("serial_no", None)  # an SI no, once set, does not change (APU workflow doc)
 			changes = [k for k, v in given.items() if not _same(v, current.get(k))]
 			item.update(
 				action="update" if changes else "same",
@@ -311,7 +310,7 @@ def fill_from_master(plan: str) -> dict:
 	out: dict = {"Programmes added from Master Data": 0, "Rooms added from Master Data": 0, "notes": []}
 	if not campus:
 		out["notes"].append(
-			_("This term has no campus, so nothing was taken from Master Data. Set the campus in Term setup.")
+			_("This semester plan has no campus, so nothing was taken from Master Data. Set the campus in Semester plan setup.")
 		)
 		return out
 
@@ -368,7 +367,7 @@ def fill_from_master(plan: str) -> dict:
 	missing_terms = sorted({(s.term_id or "FULL").upper() for s in sections} - terms - {"FULL"})
 	if missing_terms:
 		out["notes"].append(
-			_("Add these terms with their dates in Term setup: {0}").format(", ".join(missing_terms))
+			_("Add these terms with their dates in Semester plan setup: {0}").format(", ".join(missing_terms))
 		)
 	return out
 

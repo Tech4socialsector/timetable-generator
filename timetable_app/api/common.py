@@ -23,9 +23,9 @@ from timetable_app.timetable_generator.utils import DAY_FIELDS, plan_week  # noq
 
 def check_plan(plan: str, ptype: str = "read"):
 	if not plan or not frappe.db.exists("TT Plan", plan):
-		frappe.throw(_("Term {0} not found.").format(plan), frappe.DoesNotExistError)
+		frappe.throw(_("Semester plan {0} not found.").format(plan), frappe.DoesNotExistError)
 	if not frappe.has_permission("TT Plan", ptype, plan):
-		frappe.throw(_("You do not have permission to {0} term {1}.").format(ptype, plan), frappe.PermissionError)
+		frappe.throw(_("You do not have permission to {0} semester plan {1}.").format(ptype, plan), frappe.PermissionError)
 
 
 def check_version(version: str, ptype: str = "read") -> dict:
