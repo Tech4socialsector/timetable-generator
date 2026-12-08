@@ -363,7 +363,8 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 
 @frappe.whitelist()
 def create_plan(
-	plan_name: str, campus: str | None = None, academic_year: str | None = None, start_date=None, end_date=None,
+	plan_name: str, campus: str | None = None, academic_year: str | None = None, start_date: str | None = None,
+	end_date: str | None = None,
 	copy_from: str | None = None, plan_year: int | None = None, plan_month: str | None = None, career: str | None = None,
 ) -> str:
 	require_manager()
