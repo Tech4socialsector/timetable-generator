@@ -46,13 +46,9 @@ jobs:
       - name: Python syntax
         run: python -m compileall -q timetable_app
 
-      # The repo has older lint debt; new and changed code must be clean.
-      - name: Ruff on changed Python files
-        run: |
-          files=$(git diff --name-only --diff-filter=ACMR "$BASE" HEAD -- '*.py')
-          if [ -z "$files" ]; then echo "No Python files changed"; exit 0; fi
-          echo "$files"
-          uvx ruff check $files
+      # The repo has older lint debt: fail only on findings this change adds to the files it touches.
+      - name: Ruff (new findings only)
+        run: python .github/helper/ruff_new.py "$BASE"
 
       - name: Frappe semgrep rules (new findings only)
         run: |
