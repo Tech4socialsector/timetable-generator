@@ -10,6 +10,11 @@
         :placeholder="f.label" @update:model-value="(v) => (active[f.key] = v === '__all' ? null : v)">
         <template v-if="active[f.key] != null" #prefix><span class="size-1.5 rounded-full bg-surface-gray-9" /></template>
       </Select>
+      <!-- filters the viewer added from any column -->
+      <Combobox v-for="c in chosenFilterCols" :key="`f:${c.key}`" :model-value="colFilter[c.key]?.values?.[0] ?? null" class="w-44"
+        :options="valuesOf(c).map((v) => ({ label: v === '' ? '(blank)' : v, value: v }))" :placeholder="c.label" :aria-label="`Filter by ${c.label}`"
+        @update:model-value="(v) => setColFilter(c.key, v == null ? null : { text: '', values: [v] })" />
+      <FilterPicker v-if="columnFilters" :columns="filterChoices" :chosen="filterKeys" @toggle="toggleFilterCol" />
       <Button v-if="hasFilters || search" variant="ghost" icon-left="lucide-x" label="Clear" @click="clear" />
       <div class="ml-auto flex items-center gap-1.5">
         <span class="mr-1 text-sm tabular-nums text-ink-gray-5">{{ filtered.length === rows.length ? `${rows.length} records` : `${filtered.length} of ${rows.length}` }}</span>
@@ -106,9 +111,10 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Button, Popover, Select, TextInput } from 'frappe-ui'
+import { Button, Combobox, Popover, Select, TextInput } from 'frappe-ui'
 import CellValue from './CellValue.vue'
 import ColumnFilter from './ColumnFilter.vue'
+import FilterPicker from './FilterPicker.vue'
 
 const props = defineProps({
   // sticky: pinned on the left while scrolling (and always shown); locked: always shown, scrolls with the rest
@@ -205,15 +211,10 @@ const cellText = (c, r) => {
   const v = c.format ? c.format(r) : r[c.key]
   return v == null ? '' : String(v)
 }
-// a column's values (list columns split on commas) for the tick-list in its filter; null when there are too many
+// a column's values for the tick-list in its header filter; null when there are too many to list
 function distinct(c) {
-  const seen = new Set()
-  for (const r of props.rows) {
-    const t = cellText(c, r)
-    for (const part of c.type === 'chips' ? t.split(',') : [t]) seen.add(part.trim())
-    if (seen.size > 60) return null
-  }
-  return [...seen].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  const values = valuesOf(c)
+  return values.length > 60 ? null : values
 }
 function colMatch(c, r, f) {
   const t = cellText(c, r)
@@ -223,6 +224,31 @@ function colMatch(c, r, f) {
     if (!parts.some((x) => f.values.includes(x))) return false
   }
   return true
+}
+// ---- toolbar filters the viewer picks from the columns (remembered per table)
+const filterStoreKey = computed(() => (props.tableKey ? `tt-filters:${props.tableKey}` : null))
+const filterKeys = ref(new Set((filterStoreKey.value && store.get(filterStoreKey.value)) || []))
+const builtIn = computed(() => new Set(props.filters.map((f) => f.key)))
+const filterChoices = computed(() => props.columns.filter((c) => c.filterable !== false && !builtIn.value.has(c.key)).sort((a, b) => a.label.localeCompare(b.label)))
+const chosenFilterCols = computed(() => filterChoices.value.filter((c) => filterKeys.value.has(c.key)))
+function toggleFilterCol(c) {
+  const next = new Set(filterKeys.value)
+  if (next.has(c.key)) {
+    next.delete(c.key)
+    setColFilter(c.key, null)
+  } else next.add(c.key)
+  filterKeys.value = next
+  if (filterStoreKey.value) store.set(filterStoreKey.value, [...next])
+}
+// every value of a column for its toolbar dropdown (list columns split on commas)
+function valuesOf(c) {
+  const seen = new Set()
+  for (const r of props.rows) {
+    const t = cellText(c, r)
+    for (const part of c.type === 'chips' ? t.split(',') : [t]) seen.add(part.trim())
+    if (seen.size > 2000) break
+  }
+  return [...seen].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 }
 const hasFilters = computed(() => Object.values(active).some((v) => v != null) || Object.values(colFilter).some(Boolean))
 // lets a page turn a filter on, e.g. from a notice above the table
