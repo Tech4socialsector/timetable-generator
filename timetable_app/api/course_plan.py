@@ -404,6 +404,7 @@ def download(plan: str):
 
 # Course_Plan columns: (what to enter, example). Same order and names as the upload reads.
 COURSE_PLAN_HELP = {
+	"SI no": ("Required. Serial number of the row; it never changes once uploaded.", "1"),
 	"Course_ID": ("Required. The course code.", "DEV101"),
 	"section_number": ("Section number, 1 if the course has one section. Course_ID + section must be unique.", "1"),
 	"Course_Title": ("Course name.", "Development Theory"),

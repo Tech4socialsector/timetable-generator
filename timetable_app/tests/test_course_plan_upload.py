@@ -64,7 +64,7 @@ class CoursePlanUpload(unittest.TestCase):
 
 	def test_si_no_is_kept_and_never_changes(self):
 		def book(rows):
-			cols = ["SI no", *INPUT_SHEETS["Sections"]]
+			cols = INPUT_SHEETS["Sections"]
 			return write_workbook(to_file_sheets({"Sections": (cols, [[r.get(c) for c in cols] for r in rows])}))
 
 		def si(code):

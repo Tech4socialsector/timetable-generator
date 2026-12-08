@@ -21,7 +21,7 @@ from timetable_app.api.common import (
 	plan_rows,
 	require_manager,
 )
-from timetable_app.api.master_checks import validate_rows
+from timetable_app.api.master_checks import generation_checks, validate_rows
 from timetable_app.engine import runner
 from timetable_app.engine.checks import check_entries
 from timetable_app.engine.preflight import run_preflight
@@ -38,6 +38,12 @@ WEIGHT_MAP = {
 	"building": "w_building",
 	"layout": "w_layout",
 }
+
+
+def _data_rules(plan: str) -> list[dict]:
+	"""Upload validations (Master Data, categories) plus what generation requires, on the plan's current data."""
+	rows = plan_rows(plan)
+	return validate_rows(rows, frappe.db.get_value("TT Plan", plan, "campus")) + generation_checks(rows)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -117,7 +123,7 @@ def check_readiness(plan: str) -> dict:
 			"faculty": len(sc.faculty),
 			"rooms": len(sc.locations),
 		}
-	issues += validate_rows(plan_rows(plan), frappe.db.get_value("TT Plan", plan, "campus"))
+	issues += _data_rules(plan)
 	pending = frappe.db.count("TT Change", {"plan": plan, "status": "Pending"})
 	if pending:
 		issues.append({"level": "warning", "code": "changes_not_verified", "sheet": "", "ref": "",
@@ -184,6 +190,13 @@ def generate(
 	if not result.ok:
 		first = "; ".join(i.message for i in result.errors[:3])
 		frappe.throw(_("Fix the data problems first ({0} errors): {1}").format(len(result.errors), first))
+	# the APU workflow rules (required columns, scheduling types, Master Data) must pass before generating too
+	rule_errors = [i for i in _data_rules(plan) if i["level"] == "error"]
+	if rule_errors:
+		first = "; ".join(i["message"] for i in rule_errors[:3])
+		frappe.throw(
+			_("Fix the data problems first ({0} errors, see Check & generate): {1}").format(len(rule_errors), first)
+		)
 
 	minutes = cint(time_limit) or cint(p.time_limit) or 30
 	if not 1 <= minutes <= 600:

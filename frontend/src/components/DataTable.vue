@@ -44,18 +44,21 @@
     <!-- table -->
     <div class="tt-scroll overflow-auto" :style="{ maxHeight }" @scroll="onScroll">
       <table class="tt-table text-left text-sm" :style="{ width: `max(100%, ${tableWidth}rem)` }">
-        <colgroup><col v-for="c in visibleColumns" :key="c.key" :style="{ width: `${c.width || 9}rem` }" /></colgroup>
+        <colgroup><col v-for="c in visibleColumns" :key="c.key" :style="{ width: `${colWidth(c)}rem` }" /></colgroup>
         <thead>
           <tr>
             <th v-for="c in visibleColumns" :key="c.key" scope="col"
               class="whitespace-nowrap border-b border-outline-gray-2 bg-surface-gray-1 px-3 text-xs font-medium text-ink-gray-5"
               :class="[dense ? 'py-1.5' : 'py-2.5', c.align === 'right' ? 'text-right' : '', stickyClass(c)]" :style="stickyStyle(c, true)"
               :aria-sort="sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined">
-              <button v-if="c.sortable !== false" type="button" class="group/sort inline-flex max-w-full items-center gap-1 hover:text-ink-gray-8" @click="sortBy(c.key)">
-                <span class="truncate">{{ c.label }}</span>
-                <span :class="sort.key === c.key ? (sort.dir === 1 ? 'lucide-arrow-up' : 'lucide-arrow-down') : 'lucide-arrow-up-down opacity-0 group-hover/sort:opacity-50'" class="size-3 shrink-0" />
-              </button>
-              <span v-else class="truncate">{{ c.label }}</span>
+              <div class="flex items-center gap-0.5" :class="c.align === 'right' ? 'justify-end' : ''">
+                <button v-if="c.sortable !== false" type="button" class="group/sort inline-flex min-w-0 max-w-full items-center gap-1 hover:text-ink-gray-8" @click="sortBy(c.key)">
+                  <span class="truncate">{{ c.label }}</span>
+                  <span :class="sort.key === c.key ? (sort.dir === 1 ? 'lucide-arrow-up' : 'lucide-arrow-down') : 'lucide-arrow-up-down opacity-0 group-hover/sort:opacity-50'" class="size-3 shrink-0" />
+                </button>
+                <span v-else class="truncate">{{ c.label }}</span>
+                <ColumnFilter v-if="columnFilters && c.filterable !== false" :label="c.label" :values="distinct(c)" :model-value="colFilter[c.key]" @update:model-value="(v) => setColFilter(c.key, v)" />
+              </div>
             </th>
           </tr>
         </thead>
@@ -89,9 +92,13 @@
           </tr>
         </tbody>
       </table>
-      <div v-if="filtered.length > limit" class="border-t border-outline-gray-1 p-3 text-center">
-        <Button :label="`Show ${Math.min(200, filtered.length - limit)} more`" @click="limit += 200" />
-      </div>
+    </div>
+    <div v-if="filtered.length > 25" class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 px-3 py-2 text-sm text-ink-gray-6">
+      <span>Rows per page</span>
+      <Select :model-value="pageSize" :options="PAGE_SIZES" class="w-24" aria-label="Rows per page" @update:model-value="setPageSize" />
+      <span class="ml-auto tabular-nums">{{ pageStart + 1 }}–{{ Math.min(pageStart + perPage, filtered.length) }} of {{ filtered.length }}</span>
+      <Button icon="lucide-chevron-left" variant="ghost" label="Previous page" :disabled="page === 0" @click="page--" />
+      <Button icon="lucide-chevron-right" variant="ghost" label="Next page" :disabled="pageStart + perPage >= filtered.length" @click="page++" />
     </div>
   </div>
 </template>
@@ -101,6 +108,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Button, Popover, Select, TextInput } from 'frappe-ui'
 import CellValue from './CellValue.vue'
+import ColumnFilter from './ColumnFilter.vue'
 
 const props = defineProps({
   columns: { type: Array, required: true }, // [{key, label, width(rem), align, sticky, type, essential, format, class, sortable}]
@@ -116,6 +124,7 @@ const props = defineProps({
   essentialDefault: Boolean,
   pending: { type: Set, default: null }, // row keys with a change waiting for verification (maker-checker)
   maxHeight: { type: String, default: 'calc(100vh - 260px)' },
+  columnFilters: { type: Boolean, default: true }, // a filter on every column header (APU workflow: Course Plan)
 })
 const emit = defineEmits(['row-click'])
 
@@ -158,7 +167,9 @@ function setEssential() {
   hidden.value = new Set(props.columns.filter((c) => !c.sticky && !c.essential).map((c) => c.key))
   persist()
 }
-const tableWidth = computed(() => visibleColumns.value.reduce((n, c) => n + (c.width || 9), 0))
+// room for the header's filter button on top of the column's own width
+const colWidth = (c) => (c.width || 9) + (props.columnFilters && c.filterable !== false ? 1.5 : 0)
+const tableWidth = computed(() => visibleColumns.value.reduce((n, c) => n + colWidth(c), 0))
 
 // ---- pinned (sticky) columns
 const scrolled = ref(false)
@@ -169,7 +180,7 @@ function stickyStyle(c, head = false) {
   let left = 0
   for (const s of stickyCols.value) {
     if (s.key === c.key) break
-    left += s.width || 9
+    left += colWidth(s)
   }
   return { position: 'sticky', left: `${left}rem`, zIndex: head ? 3 : 2 }
 }
@@ -185,10 +196,35 @@ const search = ref((props.tableKey && route.query.q) || '')
 watch(() => route.query.q, (q) => { if (props.tableKey && q) search.value = q })
 const active = reactive({})
 const sort = reactive({ key: null, dir: 1 })
-const limit = ref(200)
-const hasFilters = computed(() => Object.values(active).some((v) => v != null))
+// per-column filters: { key: { text, values: [] } }
+const colFilter = reactive({})
+const setColFilter = (k, v) => (colFilter[k] = v && (v.text || v.values?.length) ? v : null)
+const cellText = (c, r) => {
+  const v = c.format ? c.format(r) : r[c.key]
+  return v == null ? '' : String(v)
+}
+// a column's values (list columns split on commas) for the tick-list in its filter; null when there are too many
+function distinct(c) {
+  const seen = new Set()
+  for (const r of props.rows) {
+    const t = cellText(c, r)
+    for (const part of c.type === 'chips' ? t.split(',') : [t]) seen.add(part.trim())
+    if (seen.size > 60) return null
+  }
+  return [...seen].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+}
+function colMatch(c, r, f) {
+  const t = cellText(c, r)
+  if (f.text && !t.toLowerCase().includes(f.text.toLowerCase())) return false
+  if (f.values?.length) {
+    const parts = c.type === 'chips' ? t.split(',').map((x) => x.trim()) : [t.trim()]
+    if (!parts.some((x) => f.values.includes(x))) return false
+  }
+  return true
+}
+const hasFilters = computed(() => Object.values(active).some((v) => v != null) || Object.values(colFilter).some(Boolean))
 // lets a page turn a filter on, e.g. from a notice above the table
-defineExpose({ setFilter: (key, value) => (active[key] = value) })
+defineExpose({ setFilter: (key, value) => (active[key] = value), filteredRows: () => filtered.value })
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   let out = props.rows.filter((r) => {
@@ -196,6 +232,10 @@ const filtered = computed(() => {
       const v = active[f.key]
       if (v == null) continue
       if (f.match ? !f.match(r, v) : String(r[f.key] ?? '') !== String(v)) return false
+    }
+    for (const c of props.columns) {
+      const f = colFilter[c.key]
+      if (f && !colMatch(c, r, f)) return false
     }
     return !q || props.searchKeys.some((k) => String(r[k] ?? '').toLowerCase().includes(q))
   })
@@ -210,8 +250,15 @@ const filtered = computed(() => {
   }
   return out
 })
-const visible = computed(() => filtered.value.slice(0, limit.value))
-watch([search, () => ({ ...active })], () => (limit.value = 200))
+// ---- rows per page (remembered per viewer)
+const PAGE_SIZES = [25, 50, 100, 200, 500].map((n) => ({ label: String(n), value: n })).concat([{ label: 'All', value: 0 }])
+const pageSize = ref(store.get('tt-page-size') ?? 100)
+const page = ref(0)
+const setPageSize = (v) => { pageSize.value = v; page.value = 0; store.set('tt-page-size', v) }
+const perPage = computed(() => pageSize.value || filtered.value.length || 1)
+const pageStart = computed(() => Math.min(page.value * perPage.value, Math.max(0, filtered.value.length - 1)))
+const visible = computed(() => filtered.value.slice(pageStart.value, pageStart.value + perPage.value))
+watch([search, () => ({ ...active }), () => ({ ...colFilter })], () => (page.value = 0))
 function sortBy(k) {
   if (sort.key === k) sort.dir = -sort.dir
   else Object.assign(sort, { key: k, dir: 1 })
@@ -219,5 +266,6 @@ function sortBy(k) {
 function clear() {
   search.value = ''
   for (const k of Object.keys(active)) active[k] = null
+  for (const k of Object.keys(colFilter)) colFilter[k] = null
 }
 </script>

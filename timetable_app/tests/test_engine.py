@@ -27,7 +27,7 @@ def rows(**over):
 		"Sections": [
 			{"SI no": "1_PG", "course_code": "MA101", "section_number": 1, "course_name": "MA course", "category": "CORE", "faculty_id": "a@x.edu",
 			 "theory_durations": "1,1", "required_room_capacity": 30, "required_cohorts": "MA26", "program_ids": "MA", "term_id": "MA_T1"},
-			{"course_code": "UG101", "section_number": 1, "course_name": "UG course", "category": "CORE", "faculty_id": "b@x.edu",
+			{"SI no": "2", "course_code": "UG101", "section_number": 1, "course_name": "UG course", "category": "CORE", "faculty_id": "b@x.edu",
 			 "theory_durations": "1,1", "required_room_capacity": 30, "required_cohorts": "UG26", "program_ids": "UG", "term_id": "UG_T1"},
 		],
 	}  # fmt: skip

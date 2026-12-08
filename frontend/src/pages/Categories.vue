@@ -15,7 +15,7 @@
       </div>
     </div>
     <DataTable :pending="pending" table-key="categories" :columns="columns" :rows="rows" :loading="list.list.loading" :search-keys="['category_id', 'category_name']"
-      :filters="[pendingFilter, { key: 'choice_type', label: 'Scheduling type', options: CHOICE_TYPES.map((c) => ({ label: c.label, value: c.value })) }]" @row-click="edit">
+      :filters="[pendingFilter, { key: 'choice_type', label: 'Scheduling_Type', options: CHOICE_TYPES.map((c) => ({ label: c.label, value: c.value })) }]" @row-click="edit">
       <template #cell-category_id="{ value }"><CategoryChip :id="value" /></template>
       <template #cell-choice_type="{ value }">{{ choiceLabel(value) }}</template>
       <template #cell-sections="{ row }">{{ counts[row.category_id] || 0 }}</template>
@@ -55,8 +55,8 @@ const rows = computed(() => list.data || [])
 const columns = [
   { key: 'category_name', label: 'Name', width: 14, sticky: true, class: 'font-medium text-ink-gray-9' },
   { key: 'category_id', label: 'ID', width: 14, essential: true },
-  { key: 'choice_type', label: 'Scheduling type', width: 10, essential: true },
-  { key: 'choice_count', label: 'Scheduling count', width: 7, align: 'right', essential: true, format: (r) => r.choice_count || '' },
+  { key: 'choice_type', label: 'Scheduling_Type', width: 11, essential: true },
+  { key: 'choice_count', label: 'Scheduling_Count', width: 9, align: 'right', essential: true, format: (r) => r.choice_count || '' },
   { key: 'allowed_slots', label: 'Allowed slots', width: 9, type: 'slots', slotTitle },
   { key: 'allowed_days', label: 'Allowed days', width: 7 },
   { key: 'preferred_slots', label: 'Preferred slots', width: 8, type: 'slots', slotTitle },
@@ -64,9 +64,9 @@ const columns = [
 ]
 const fields = computed(() => [
   { fieldname: 'category_id', label: 'Category ID', reqd: true, setOnly: true },
-  { fieldname: 'category_name', label: 'Name' },
-  { fieldname: 'choice_type', label: 'Scheduling type', type: 'select', options: CHOICE_TYPES.map((c) => ({ label: c.label, value: c.value, description: c.help })) },
-  { fieldname: 'choice_count', label: 'Scheduling count', type: 'int', description: 'How many courses of this category a student takes (for Constrained / Grouped).' },
+  { fieldname: 'category_name', label: 'Name', setOnly: true, description: 'Change which category a course uses on the Course Plan.' },
+  { fieldname: 'choice_type', label: 'Scheduling_Type', type: 'select', reqd: true, options: CHOICE_TYPES.map((c) => ({ label: c.label, value: c.value, description: c.help })) },
+  { fieldname: 'choice_count', label: 'Scheduling_Count', type: 'int', description: 'How many courses of this category a student takes. Needed before generating for Constrained, Grouped and Virtual types.' },
   { fieldname: 'allowed_slots', label: 'Allowed start slots (empty = regular weekday slots)', type: 'slots', emptyText: week.value.regularText },
 ])
 const open = ref(false)

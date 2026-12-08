@@ -1,16 +1,19 @@
 <template>
   <PageHead title="Course Plan">
-    <Button icon-left="lucide-download" label="Export" @click="download('timetable_app.api.data_io.export_inputs', { plan: plan.name })" />
+    <Button icon-left="lucide-download" label="Export all" @click="download('timetable_app.api.data_io.export_inputs', { plan: plan.name })" />
     <Button v-if="canEdit" icon-left="lucide-file-up" label="Import" @click="importOpen = true" />
     <Button v-if="canEdit" variant="solid" icon-left="lucide-plus" label="New section" @click="edit(null)" />
   </PageHead>
   <div class="tt-page">
     <PageIntro title="Course Plan" icon="lucide-book-open" description="Every section to schedule: course, category, faculty, cohorts and the sessions it needs each week. Click a row to edit." />
     <PendingNote :count="pendingCount" />
-    <DataTable :pending="pending" table-key="course-plan" essential-default :columns="columns" :rows="rows" :loading="list.list.loading"
+    <DataTable ref="table" :pending="pending" table-key="course-plan" essential-default :columns="columns" :rows="rows" :loading="list.list.loading"
       :search-keys="['course_code', 'course_name', 'faculty_ids', 'required_cohorts', 'optional_cohorts', 'category', 'school', 'remarks']"
       search-placeholder="Search Course ID, title, faculty, cohort, school" :filters="filters" @row-click="edit">
       <template #cell-category="{ value }"><CategoryChip v-if="value" :id="value" /></template>
+      <template #toolbar>
+        <Button icon-left="lucide-file-down" label="Export filtered" :loading="exporting" @click="exportFiltered" />
+      </template>
     </DataTable>
   </div>
   <RecordDialog v-model:open="open" doctype="TT Section" label="section" :plan="plan.name" :record="current" :fields="fields"
@@ -34,7 +37,7 @@ import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
 import { useRecords } from '@/composables/useRecords'
 import { useWeek } from '@/composables/useWeek'
-import { download } from '@/utils/api'
+import { download, downloadPost } from '@/utils/api'
 import { slotName, splitList } from '@/utils/timetable'
 
 const plan = usePlan()
@@ -128,5 +131,20 @@ function saved() {
   reloadPending()
   list.reload()
   plan.reload()
+}
+
+// "download all filtered rows into an excel sheet" (APU workflow): the rows the table shows now
+const table = ref(null)
+const exporting = ref(false)
+async function exportFiltered() {
+  const shown = table.value?.filteredRows() || []
+  exporting.value = true
+  try {
+    await downloadPost('timetable_app.api.data_io.export_course_plan_rows', { plan: plan.name, rows: shown.map((r) => [r.course_code, r.section_number]) }, 'course_plan_filtered.xlsx')
+  } catch {
+    // downloadPost showed the error
+  } finally {
+    exporting.value = false
+  }
 }
 </script>

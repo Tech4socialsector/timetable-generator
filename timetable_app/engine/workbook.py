@@ -19,7 +19,7 @@ INPUT_SHEETS: dict[str, list[str]] = {
 	"Faculty": ["id", "name", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "program_id", "Evening?", "Remarks"],
 	"Meeting Slots": ["program_id", "term_id", "meeting_slots", "attendee_type"],
 	"Sections": [
-		"course_code", "section_number", "course_name", "category", "faculty_id", "theory_durations", "lab_durations",
+		"SI no", "course_code", "section_number", "course_name", "category", "faculty_id", "theory_durations", "lab_durations",
 		"required_room_capacity", "preferred_theory_layouts", "preferred_theory_buildings", "required_lab_type",
 		"required_cohorts", "optional_cohorts", "allowed_slots", "allowed_days", "preferred_slot", "program_ids", "term_id",
 		"Start date", "End date", "preferred_lab_buildings", "preferred_lab_layouts", "school", "Remarks", "Credits", "Group",

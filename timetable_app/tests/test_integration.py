@@ -161,8 +161,7 @@ class TimetableIntegration(unittest.TestCase):
 		plan_head = [c.value for c in next(wb["Course_Plan"].iter_rows(max_row=1))]
 		cat_head = [c.value for c in next(wb["Categories"].iter_rows(max_row=1))]
 		wb.close()
-		self.assertEqual(plan_head[:4], ["Course_ID", "section_number", "Course_Title", "category"])
-		self.assertNotIn("SI no", plan_head)
+		self.assertEqual(plan_head[:5], ["SI no", "Course_ID", "section_number", "Course_Title", "category"])
 		self.assertIn("Scheduling_Type", cat_head)
 		self.assertIn("Scheduling_Count", cat_head)
 		self.assertEqual(sheets["Sections"][0]["course_code"], "DEV101")  # example row lines up with its column
@@ -390,14 +389,14 @@ class TimetableIntegration(unittest.TestCase):
 		self._import()
 		rows = plan_rows(self.plan)
 		self.assertTrue(ScenarioBuilder(rows).build().ok)
-		# the downloaded file uses the new names, drops SI no, and reads back to the same data
+		# the downloaded file uses the new names, keeps SI no, and reads back to the same data
 		from timetable_app.api import data_io
 
 		data_io.export_inputs(self.plan)
 		back = read_workbook(frappe.local.response.filecontent)
 		self.assertTrue(ScenarioBuilder(back).build().ok)
 		self.assertEqual(sorted(r["course_code"] for r in back["Sections"]), sorted(r["course_code"] for r in rows["Sections"]))
-		self.assertNotIn("SI no", back["Sections"][0])
+		self.assertIn("SI no", back["Sections"][0])
 
 	def test_session_and_overview(self):
 		from timetable_app.api import session

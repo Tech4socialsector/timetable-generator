@@ -10,6 +10,9 @@
   "plan_name",
   "campus",
   "academic_year",
+  "plan_year",
+  "plan_month",
+  "career",
   "col1",
   "start_date",
   "end_date",
@@ -70,6 +73,29 @@
    "fieldtype": "Data",
    "idx": 3,
    "label": "Academic year"
+  },
+  {
+   "fieldname": "plan_year",
+   "fieldtype": "Int",
+   "label": "Year",
+   "description": "Calendar year the semester starts in, e.g. 2027."
+  },
+  {
+   "fieldname": "plan_month",
+   "fieldtype": "Select",
+   "label": "Month",
+   "options": "\nJanuary\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember",
+   "description": "Month the semester starts in."
+  },
+  {
+   "default": "ALL",
+   "fieldname": "career",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Career",
+   "options": "ALL\nUG\nPG",
+   "description": "Undergraduate, postgraduate, or both."
   },
   {
    "fieldname": "col1",
@@ -314,7 +340,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-30 20:00:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Plan",

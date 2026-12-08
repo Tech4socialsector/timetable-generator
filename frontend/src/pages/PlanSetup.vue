@@ -11,7 +11,11 @@
         <TextInput :model-value="doc.plan_name" label="Semester plan name" disabled />
         <Select v-model="doc.campus" class="w-full" label="Campus" :options="campusOptions" :disabled="!canEdit" placeholder="Choose a campus"
           description="People limited to a campus see only its plans." />
-        <TextInput v-model="doc.academic_year" label="Academic year" :disabled="!canEdit" />
+        <div class="grid grid-cols-3 gap-2">
+          <Select v-model="doc.plan_year" label="Year" :options="YEARS" :disabled="!canEdit" />
+          <Select v-model="doc.plan_month" label="Month" :options="MONTHS" :disabled="!canEdit" />
+          <Select v-model="doc.career" label="Career" :options="['ALL', 'UG', 'PG']" :disabled="!canEdit" />
+        </div>
         <TextInput v-model="doc.start_date" type="date" label="Semester starts" :disabled="!canEdit" />
         <TextInput v-model="doc.end_date" type="date" label="Semester ends" :disabled="!canEdit" />
         <TextInput v-model="doc.lunch_slots" label="Slots blocked every day" placeholder="e.g. 3" :description="`Consecutive slot numbers (0–${Math.max(0, (doc.slots?.length || 1) - 1)}) no class may use, e.g. a lunch slot.`" :disabled="!canEdit" />
@@ -125,6 +129,9 @@ import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
 import { useRecords } from '@/composables/useRecords'
 import { api } from '@/utils/api'
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const YEARS = Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ label: String(y), value: y }))
 import { ALL_DAYS } from '@/utils/timetable'
 
 const plan = usePlan()
@@ -203,7 +210,9 @@ async function save() {
       doctype: 'TT Plan',
       name: plan.name,
       fieldname: {
-        campus: d.campus, academic_year: d.academic_year, start_date: d.start_date || null, end_date: d.end_date || null, lunch_slots: d.lunch_slots || '',
+        campus: d.campus, plan_year: d.plan_year || null, plan_month: d.plan_month || '', career: d.career || 'ALL',
+        // the cycle shown on cards ("January 2027") follows month and year
+        academic_year: d.plan_month && d.plan_year ? `${d.plan_month} ${d.plan_year}` : d.academic_year, start_date: d.start_date || null, end_date: d.end_date || null, lunch_slots: d.lunch_slots || '',
         teaching_days: days.value.join(','), regular_days: regularDays.value.join(','),
         // existing rows keep their id so the server can follow moved / removed slots
         slots: d.slots.map((s, i) => ({ ...(s.name ? { name: s.name } : {}), idx: i + 1, slot_index: i, label: s.label, start_time: s.start_time || null, end_time: s.end_time || null, regular: s.regular ? 1 : 0 })),

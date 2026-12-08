@@ -212,6 +212,36 @@ def master_checks(rows: dict, masters: Masters | None, campus_label: str = "") -
 	return issues
 
 
+# Scheduling types that use Scheduling_Count (NONE and COMPLETE do not); decision of 2026-12-08
+COUNT_TYPES = {"CONSTRAINED", "GROUPED", "VIRTUAL_STAFFED", "VIRTUAL_OPEN"}
+# Course_Plan columns that must be filled before a timetable is generated (APU workflow doc)
+REQUIRED_FOR_GENERATION = {
+	"SI no": "SI no", "course_code": "Course_ID", "section_number": "section_number", "course_name": "Course_Title",
+	"category": "category", "faculty_id": "faculty_id",
+}  # fmt: skip
+
+
+def generation_checks(rows: dict) -> list[dict]:
+	"""What the APU workflow requires before generation: the six Course_Plan columns, and Scheduling_Type (and, for types
+	that use it, Scheduling_Count) on every category."""
+	issues = []
+	for r in rows.get(PLAN_SHEET) or []:
+		missing = [label for key, label in REQUIRED_FOR_GENERATION.items() if not text(r.get(key))]
+		if missing:
+			ref = f"{col(r, 'course_code') or '?'} section {col(r, 'section_number') or '?'}"
+			issues.append(_issue("error", "required_missing", f"{ref}: fill in {', '.join(missing)}.", PLAN_SHEET, ref))
+	for r in rows.get("Categories") or []:
+		cid = col(r, "ID") or col(r, "Name")
+		kind = normalise_choice_type(col(r, "choice_type")) if col(r, "choice_type") else ""
+		if not kind:
+			issues.append(_issue("error", "scheduling_type_missing", f"Category {cid}: set its Scheduling_Type.", "Categories", cid))
+		elif kind in COUNT_TYPES and not _num(col(r, "choice_count")):
+			issues.append(_issue(
+				"error", "scheduling_count_missing", f"Category {cid} is {kind}: set its Scheduling_Count.", "Categories", cid
+			))  # fmt: skip
+	return issues
+
+
 def validate_rows(rows: dict, campus: str | None) -> list[dict]:
 	"""All upload validations for workbook rows of a plan on ``campus``."""
 	return category_checks(rows) + master_checks(rows, load_masters(campus), campus or "")

@@ -53,7 +53,7 @@ def get_session() -> dict:
 def list_plans() -> list[dict]:
 	plans = frappe.get_list(
 		"TT Plan",
-		fields=["name", "plan_name", "campus", "academic_year", "start_date", "end_date", "status", "active_version", "modified"],
+		fields=["name", "plan_name", "campus", "academic_year", "career", "start_date", "end_date", "status", "active_version", "modified"],
 		order_by="modified desc",
 		limit_page_length=0,
 	)
@@ -112,7 +112,7 @@ def get_overview(plan: str) -> dict:
 		current["current"] = True
 	return {
 		"badges": _nav_badges(plan, doc.active_version, versions),
-		"plan": {k: doc.get(k) for k in ("name", "plan_name", "campus", "academic_year", "start_date", "end_date", "status", "active_version", "time_limit", "frozen", "require_verification")},
+		"plan": {k: doc.get(k) for k in ("name", "plan_name", "campus", "academic_year", "plan_year", "plan_month", "career", "start_date", "end_date", "status", "active_version", "time_limit", "frozen", "require_verification")},
 		"slots": [{"slot_index": s.slot_index, "label": s.label, "start_time": _hhmm(s.start_time), "end_time": _hhmm(s.end_time), "regular": s.regular} for s in doc.slots],
 		"week": week_payload(plan),
 		"counts": counts,
