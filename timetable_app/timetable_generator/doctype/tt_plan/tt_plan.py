@@ -46,7 +46,7 @@ class TTPlan(Document):
 			if v is None:
 				self.set(f, WEIGHT_SCALE)
 			elif not 0 <= v <= 10 * WEIGHT_SCALE:
-				frappe.throw(_("{0} must be between 0 and {1}.").format(self.meta.get_label(f), f"{10 * WEIGHT_SCALE:,}"))
+				frappe.throw(_("{0} must be between 0 and {1}.").format(_(self.meta.get_label(f)), f"{10 * WEIGHT_SCALE:,}"))
 		self.validate_preferences_off()
 		if not 1 <= (self.time_limit or 0) <= 600:
 			frappe.throw(_("Time limit must be 1 to 600 minutes."))
