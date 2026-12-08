@@ -42,7 +42,7 @@ async function create() {
       email: form.email, first_name: form.first_name, last_name: form.last_name, send_welcome_email: form.welcome ? 1 : 0,
     }, { silent: true })
     open.value = false
-    emit('created', { name: user, full_name: [form.first_name, form.last_name].filter(Boolean).join(' '), enabled: 1, campuses: [], roles: [] })
+    emit('created', { name: user, email: form.email, full_name: [form.first_name, form.last_name].filter(Boolean).join(' '), enabled: 1, campuses: [], roles: [] })
   } catch (e) {
     error.value = errorMessage(e)
   } finally {

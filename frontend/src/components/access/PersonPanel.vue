@@ -1,5 +1,5 @@
 <template>
-  <SidePanel v-model:open="open" :title="person ? person.full_name || person.name : 'Add people'" :subtitle="person ? person.name : 'Give a staff member access to the Timetable app'" width="44rem">
+  <SidePanel v-model:open="open" :title="person ? person.full_name || person.name : 'Add people'" :subtitle="person ? person.email || person.name : 'Give a staff member access to the Timetable app'" width="44rem">
     <div class="flex flex-col gap-7">
       <section v-if="!person" class="flex flex-col gap-2">
         <h3 class="text-sm font-semibold text-ink-gray-9">Person</h3>
@@ -114,7 +114,7 @@ let initial = ''
 
 const search = createResource({ url: 'timetable_app.api.roles.search_users', method: 'GET', params: { query: '' }, onError: () => {} })
 watch(query, debounce((v) => search.submit({ query: v || '' }), 200))
-const userOptions = computed(() => (search.data || []).map((u) => ({ label: u.full_name || u.name, value: u.name, description: u.name })))
+const userOptions = computed(() => (search.data || []).map((u) => ({ label: u.full_name || u.email || u.name, value: u.name, description: u.email || u.name })))
 const user = computed(() => props.person?.name || picked.value)
 
 const byRole = computed(() => Object.fromEntries(props.roles.map((r) => [r.role, r])))

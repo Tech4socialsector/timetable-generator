@@ -30,8 +30,8 @@
                 <div class="flex items-center gap-3">
                   <Avatar :label="p.full_name || p.name" :image="p.user_image" size="lg" />
                   <div class="min-w-0">
-                    <div class="truncate font-medium text-ink-gray-9">{{ p.full_name || p.name }}</div>
-                    <div class="truncate text-xs text-ink-gray-5">{{ p.name }}</div>
+                    <div class="truncate font-medium text-ink-gray-9">{{ p.full_name || p.email || p.name }}</div>
+                    <div class="truncate text-xs text-ink-gray-5">{{ p.email || p.name }}</div>
                   </div>
                 </div>
               </td>
@@ -105,7 +105,7 @@ function schoolLine(p) {
 const shown = computed(() => {
   const q = search.value.trim().toLowerCase()
   return props.people.filter((p) =>
-    (!q || `${p.full_name} ${p.name}`.toLowerCase().includes(q))
+    (!q || `${p.full_name} ${p.email} ${p.name}`.toLowerCase().includes(q))
     && (!roleFilter.value || p.roles.some((r) => r.role === roleFilter.value))
     // a person not limited to a campus sees every campus
     && (!campusFilter.value || !p.campuses.length || p.campuses.includes(campusFilter.value))

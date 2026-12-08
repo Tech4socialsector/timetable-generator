@@ -56,16 +56,16 @@ class SchoolAccessEndToEnd(unittest.TestCase):
 
 		def person(key, access):
 			email = f"{key}-{h.lower()}@example.com"
-			frappe.get_doc(
+			user = frappe.get_doc(
 				{"doctype": "User", "email": email, "first_name": key, "send_welcome_email": 0}
-			).insert()
+			).insert().name  # newer Frappe gives users random IDs, so keep the ID, not the email
 			by_role = {}
 			for code, role in access.items():
 				by_role.setdefault(role, []).append(self.school[code])
 			roles.save_person_access(
-				email, roles=[{"role": r, "schools": s} for r, s in by_role.items()], campuses=[self.campus]
+				user, roles=[{"role": r, "schools": s} for r, s in by_role.items()], campuses=[self.campus]
 			)
-			return email
+			return user
 
 		self.editor = person("editor", {self.A: "PC_RW", self.B: "PO_RO"})  # edits A, views B
 		self.viewer = person("viewer", {self.A: "PO_RO"})  # views only
@@ -156,6 +156,14 @@ class SchoolAccessEndToEnd(unittest.TestCase):
 		s = get_session()
 		self.assertEqual(s["school_access"], {"view": [self.A], "edit": []})
 		self.assertNotIn("TT Section", s["write_doctypes"])
+
+	def test_api_accepts_email_or_id(self):
+		from timetable_app.api import roles
+
+		email = frappe.db.get_value("User", self.viewer, "email")
+		row = roles.save_person_access(email, roles=[{"role": "PO_RW", "schools": [self.school[self.A]]}])
+		self.assertEqual((row["name"], row["email"]), (self.viewer, email))
+		self.assertIn("PO_RW", frappe.get_roles(self.viewer))
 
 	def test_one_level_per_school(self):
 		from timetable_app.api import roles

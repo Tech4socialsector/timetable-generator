@@ -29,8 +29,8 @@
           <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-gray-1" @click="emit('person', p)">
             <Avatar :label="p.full_name || p.name" :image="p.user_image" size="lg" />
             <div class="min-w-0 flex-1">
-              <div class="truncate font-medium text-ink-gray-9">{{ p.full_name || p.name }}</div>
-              <div class="truncate text-xs text-ink-gray-5">{{ p.name }}</div>
+              <div class="truncate font-medium text-ink-gray-9">{{ p.full_name || p.email || p.name }}</div>
+              <div class="truncate text-xs text-ink-gray-5">{{ p.email || p.name }}</div>
             </div>
             <div v-if="role.kind === 'school'" class="hidden text-sm text-ink-gray-7 sm:block">
               {{ schoolsOf(p).length ? schoolsOf(p).map(label).join(', ') : '' }}

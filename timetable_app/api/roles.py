@@ -155,7 +155,7 @@ def get_role_users(role: str) -> list[dict]:
 	_require_admin()
 	_check_role(role)
 	users = frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent")
-	rows = frappe.get_all("User", filters={"name": ("in", users or [""])}, fields=["name", "full_name", "enabled"], order_by="full_name asc")
+	rows = frappe.get_all("User", filters={"name": ("in", users or [""])}, fields=["name", "email", "full_name", "enabled"], order_by="full_name asc")
 	campuses = _campus_map([r.name for r in rows])
 	schools = _school_map(role, [r.name for r in rows])
 	for r in rows:
@@ -204,7 +204,7 @@ def set_user_schools(role: str, user: str, schools: list[str] | None = None) -> 
 	"""The schools a school-role holder works on with this role. No school: they can view but not change."""
 	_require_admin()
 	_check_role(role)
-	_user(user)
+	user = _user(user).name
 	if role not in frappe.get_roles(user):
 		frappe.throw(_("{0} does not have {1}.").format(user, role))
 	if isinstance(schools, str):
@@ -254,7 +254,7 @@ def set_user_campuses(user: str, campuses: list[str] | None = None) -> dict:
 	"""Limit a person to these campuses' plans and master data. An empty list removes the limit (all campuses).
 	School tags on campuses they no longer see are removed; returns {"campuses": [...], "removed_schools": [codes]}."""
 	_require_admin()
-	_user(user)
+	user = _user(user).name
 	if isinstance(campuses, str):
 		campuses = frappe.parse_json(campuses)
 	removed = _set_campuses(user, list(campuses or []))
@@ -271,7 +271,7 @@ def get_people() -> list[dict]:
 		fields=["parent", "role"],
 	)
 	names = sorted({h.parent for h in held})
-	users = frappe.get_all("User", filters={"name": ("in", names or [""])}, fields=["name", "full_name", "enabled", "user_image"], order_by="full_name asc")
+	users = frappe.get_all("User", filters={"name": ("in", names or [""])}, fields=["name", "email", "full_name", "enabled", "user_image"], order_by="full_name asc")
 	campuses = _campus_map(names)
 	tags: dict[tuple[str, str], list[str]] = {}
 	for t in frappe.get_all("TT Role School", filters={"user": ("in", names or [""])}, fields=["user", "role", "school"]):
@@ -282,7 +282,7 @@ def get_people() -> list[dict]:
 		by_user.setdefault(h.parent, []).append(h.role)
 	return [
 		{
-			"name": u.name, "full_name": u.full_name, "enabled": u.enabled, "user_image": u.user_image,
+			"name": u.name, "email": u.email, "full_name": u.full_name, "enabled": u.enabled, "user_image": u.user_image,
 			"campuses": campuses.get(u.name, []),
 			"roles": [
 				{"role": r, "school_role": r in SCHOOL_ROLES, "schools": sorted(tags.get((u.name, r), []))}
@@ -300,6 +300,7 @@ def add_access(user: str, role: str, campuses: list[str] | None = None, schools:
 	_require_admin()
 	_check_role(role)
 	doc = _user(user)
+	user = doc.name
 	if not doc.enabled:
 		frappe.throw(_("User {0} is disabled.").format(user))
 	schools = frappe.parse_json(schools) if isinstance(schools, str) else list(schools or [])
@@ -321,6 +322,7 @@ def save_person_access(user: str, roles: list[dict] | None = None, campuses: lis
 	School-role holders keep Timetable Viewer so they can sign in. Returns their row as get_people shows it."""
 	_require_admin()
 	doc = _user(user)
+	user = doc.name
 	roles = frappe.parse_json(roles) if isinstance(roles, str) else list(roles or [])
 	campuses = frappe.parse_json(campuses) if isinstance(campuses, str) else list(campuses or [])
 	managed = set(_managed_roles())
@@ -364,6 +366,9 @@ def save_person_access(user: str, roles: list[dict] | None = None, campuses: lis
 
 
 def _user(user: str):
+	"""The User for an ID or an email address. Newer Frappe gives new users random IDs, so callers may pass either."""
+	if user and not frappe.db.exists("User", user):
+		user = frappe.db.get_value("User", {"email": user}) or user
 	if not user or not frappe.db.exists("User", user):
 		frappe.throw(_("User {0} not found.").format(user))
 	if user in ("Administrator", "Guest"):
@@ -390,7 +395,9 @@ def add_member(role: str, user: str) -> None:
 def remove_member(role: str, user: str) -> None:
 	_require_admin()
 	_check_role(role)
-	_user(user).remove_roles(role)
+	doc = _user(user)
+	user = doc.name
+	doc.remove_roles(role)
 	for name in frappe.get_all("TT Role School", filters={"user": user, "role": role}, pluck="name"):
 		frappe.delete_doc("TT Role School", name)  # their schools went with the role
 
@@ -404,7 +411,7 @@ def create_staff_user(
 	email = (email or "").strip().lower()
 	if not frappe.utils.validate_email_address(email):
 		frappe.throw(_("Enter a valid email address."))
-	if frappe.db.exists("User", email):
+	if frappe.db.exists("User", email) or frappe.db.exists("User", {"email": email}):
 		frappe.throw(_("A user with {0} already exists. Add them from the Users tab instead.").format(email))
 	if role:
 		_check_role(role)
@@ -428,12 +435,13 @@ def create_staff_user(
 def search_users(query: str = "") -> list[dict]:
 	_require_admin()
 	query = (query or "").strip()
-	or_filters = {"name": ["like", f"%{query}%"], "full_name": ["like", f"%{query}%"]} if query else None
+	like = ["like", f"%{query}%"]
+	or_filters = {"name": like, "email": like, "full_name": like} if query else None
 	return frappe.get_list(
 		"User",
 		filters={"enabled": 1, "user_type": "System User", "name": ("not in", ["Administrator", "Guest"])},
 		or_filters=or_filters,
-		fields=["name", "full_name"],
+		fields=["name", "email", "full_name"],
 		order_by="full_name asc",
 		limit_page_length=20,
 	)
