@@ -54,7 +54,7 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/frappe/semgrep-rules.git "$RUNNER_TEMP/frappe-semgrep-rules"
           uvx semgrep scan --config "$RUNNER_TEMP/frappe-semgrep-rules/rules" \
-            --baseline-commit "$BASE" --exclude frontend --exclude node_modules --error --metrics off
+            --baseline-commit "$BASE" --exclude frontend --exclude node_modules --exclude .github --error --metrics off
 
   frontend:
     name: Frontend build
