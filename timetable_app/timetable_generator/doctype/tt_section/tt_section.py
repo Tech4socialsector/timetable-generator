@@ -45,6 +45,9 @@ class TTSection(Document):
 			"TT Section", {"plan": self.plan, "section_key": self.section_key, "name": ("!=", self.name)}
 		):
 			frappe.throw(_("Section {0} of {1} already exists.").format(self.section_number, self.course_code), frappe.DuplicateEntryError)
+		from timetable_app.api.master_checks import check_section_on_save
+
+		check_section_on_save(self)
 
 	def on_update(self):
 		create_missing_faculty(self)

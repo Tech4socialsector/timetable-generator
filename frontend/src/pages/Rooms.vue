@@ -4,6 +4,14 @@
   </PageHead>
   <div class="tt-page">
     <PageIntro title="Classrooms & labs" icon="lucide-door-open" description="Rooms shared across schools: capacity, type, layout and the slots each room can be used." />
+    <p v-if="overlaps.data?.length" class="tt-notice mb-4" role="status">
+      <span class="ic lucide-calendar-range size-4 shrink-0" aria-hidden="true" />
+      <span>
+        <b>{{ overlaps.data.length === 1 ? 'Another semester plan overlaps' : `${overlaps.data.length} semester plans overlap` }} with this one on the same campus:</b>
+        {{ overlaps.data.map((o) => `${o.plan_name} (${o.start_date} to ${o.end_date})`).join('; ') }}.
+        Rooms are shared, so mark the slots those plans use as unavailable on the rooms below before generating.
+      </span>
+    </p>
     <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
       <StatCard v-for="s in summary" :key="s.label" :label="s.label" :value="s.value" :icon="s.icon" />
     </div>
@@ -19,7 +27,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { Badge, Button } from 'frappe-ui'
+import { Badge, Button, createResource } from 'frappe-ui'
 import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import PageIntro from '@/components/PageIntro.vue'
@@ -32,6 +40,8 @@ import { useWeek } from '@/composables/useWeek'
 import { DAY_FIELDS } from '@/utils/timetable'
 
 const plan = usePlan()
+// APU workflow: flag rooms when semester plans on this campus have overlapping dates
+const overlaps = createResource({ url: 'timetable_app.api.scheduler.get_overlapping_plans', method: 'GET', params: { plan: plan.name }, auto: true, onError: () => {} })
 const { canEdit, slots } = useEditing()
 const week = useWeek()
 const list = useRecords('TT Room', ['room_id', 'room_name', 'building', 'room_type', 'capacity', 'lab_type', 'layouts', ...DAY_FIELDS], 'building asc, room_name asc')

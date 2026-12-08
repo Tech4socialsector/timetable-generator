@@ -13,6 +13,7 @@ from timetable_app.api.common import (
 	week_payload,
 )
 from timetable_app.api.review import _hhmm
+from timetable_app.api.scheduler import can_edit_preferences
 from timetable_app.school_scope import school_access
 from timetable_app.timetable_generator.doctype.tt_settings.tt_settings import get_appearance
 from timetable_app.timetable_generator.utils import plan_week
@@ -40,6 +41,8 @@ def get_session() -> dict:
 		"is_approver": bool(roles & {"Timetable Approver", "System Manager"}),
 		# Users & access page: permission management, which only a System Manager may do (api/roles.py checks it again)
 		"can_manage_access": "System Manager" in roles,
+		# Rules & preferences: programme office, or a school PO with edit access (api/scheduler.py checks again)
+		"can_edit_preferences": can_edit_preferences(),
 		"has_access": has_app_permission(),
 		"appearance": get_appearance(),
 		# school-role holders edit only their own school's records (school_scope.py); null = not limited

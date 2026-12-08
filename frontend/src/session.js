@@ -12,6 +12,7 @@ export const session = reactive({
   write_doctypes: [],
   is_approver: false,
   can_manage_access: false, // Users & access page (System Manager)
+  can_edit_preferences: false, // Rules & preferences weights (programme office or a school PO editor)
   has_access: false,
 })
 

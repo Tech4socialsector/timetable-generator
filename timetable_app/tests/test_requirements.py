@@ -41,6 +41,25 @@ class GenerationRequirements(unittest.TestCase):
 			self.assertEqual(_codes(generation_checks({"Categories": [cat(kind, "2")]})), [], kind)
 
 
+class WeightScale(unittest.TestCase):
+	def test_one_lakh_keeps_the_original_penalty(self):
+		from timetable_app.engine.runner import WEIGHT_SCALE, _scaled
+
+		self.assertEqual(WEIGHT_SCALE, 100_000)
+		self.assertEqual(_scaled(5000, 100_000), 5000)
+		self.assertEqual(_scaled(5000, 200_000), 10_000)
+		self.assertEqual(_scaled(5000, 150), 8)  # fine steps now count
+		self.assertEqual(_scaled(5000, 0), 0)
+
+	def test_old_versions_are_read_on_their_scale(self):
+		from timetable_app.api.scheduler import _version_weights
+
+		old = _version_weights({"meeting": 200, "faculty_rest": 0})  # recorded out of 100
+		self.assertEqual((old["meeting"], old["faculty_rest"], old["balance"]), (200_000, 0, 100_000))
+		new = _version_weights({"weight_scale": 100_000, "meeting": 150_000})
+		self.assertEqual((new["meeting"], new["balance"]), (150_000, 100_000))
+
+
 class SemesterPlanSetup(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -79,6 +98,21 @@ class SemesterPlanSetup(unittest.TestCase):
 		with self.assertRaises(frappe.ValidationError):
 			data_io.export_course_plan_rows(plan, [["C1"]])
 
+	def test_patch_moves_weights_to_the_lakh_scale_once(self):
+		from timetable_app.patches.v1_0 import weights_to_lakh_scale
+
+		old = frappe.get_doc({"doctype": "TT Plan", "plan_name": f"_TT Plan {frappe.generate_hash(length=6)}"}).insert().name
+		new = frappe.get_doc({"doctype": "TT Plan", "plan_name": f"_TT Plan {frappe.generate_hash(length=6)}"}).insert().name
+		self.assertEqual(frappe.db.get_value("TT Plan", new, "w_meeting"), 100_000)  # new default
+		from timetable_app.timetable_generator.doctype.tt_plan.tt_plan import WEIGHT_FIELDS
+
+		# a plan saved before the change: every weight on the 100 scale
+		frappe.db.set_value("TT Plan", old, {**dict.fromkeys(WEIGHT_FIELDS, 100), "w_faculty_rest": 200, "w_balance": 0})
+		weights_to_lakh_scale.execute()
+		weights_to_lakh_scale.execute()  # already converted: left alone
+		self.assertEqual(frappe.db.get_value("TT Plan", old, ["w_meeting", "w_faculty_rest", "w_balance"]), (100_000, 200_000, 0))
+		self.assertEqual(frappe.db.get_value("TT Plan", new, "w_meeting"), 100_000)
+
 	def test_patch_reads_year_and_month_from_the_cycle(self):
 		from timetable_app.patches.v1_0 import plan_year_month_from_cycle
 
@@ -86,6 +120,119 @@ class SemesterPlanSetup(unittest.TestCase):
 		frappe.db.set_value("TT Plan", name, {"plan_year": 0, "plan_month": "", "career": ""})
 		plan_year_month_from_cycle.execute()
 		self.assertEqual(frappe.db.get_value("TT Plan", name, ["plan_year", "plan_month", "career"]), (2026, "August", "ALL"))
+
+
+class ValidationsOnEdit(unittest.TestCase):
+	"""The upload validations also apply when a course is changed in the app."""
+
+	@classmethod
+	def setUpClass(cls):
+		cls._own_connection = _connect()
+		frappe.set_user("Administrator")
+
+	@classmethod
+	def tearDownClass(cls):
+		if cls._own_connection:
+			frappe.destroy()
+
+	def setUp(self):
+		h = frappe.generate_hash(length=5)
+		self.campus = frappe.get_doc({"doctype": "TT Campus", "campus_name": f"_TT Campus {h}"}).insert().name
+		for code in ("SA", "SB"):
+			frappe.get_doc({"doctype": "TT School", "campus": self.campus, "school_code": code, "school_name": code}).insert()
+		frappe.get_doc({"doctype": "TT Room Master", "campus": self.campus, "room_id": "R1", "room_name": "R1", "room_type": "CLASSROOM", "capacity": 40}).insert()
+		frappe.get_doc({"doctype": "TT Cohort", "campus": self.campus, "cohort_id": "MA26"}).insert()
+		self.plan = frappe.get_doc({"doctype": "TT Plan", "plan_name": f"_TT Plan {h}", "campus": self.campus}).insert().name
+		self.sec = self._ins("C1", school="SA", category="CAT_A")
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def _ins(self, code, **kw):
+		values = {"doctype": "TT Section", "plan": self.plan, "course_code": code, "theory_durations": "1", "required_room_capacity": 30, **kw}
+		return frappe.get_doc(values).insert().name
+
+	def _save(self, **kw):
+		doc = frappe.get_doc("TT Section", self.sec)
+		doc.update(kw)
+		doc.save()
+
+	def test_good_edit_saves(self):
+		self._save(required_room_capacity=40, required_cohorts="MA26")
+
+	def test_capacity_above_the_room_master(self):
+		with self.assertRaises(frappe.ValidationError) as e:
+			self._save(required_room_capacity=41)
+		self.assertIn("40", str(e.exception))
+
+	def test_cohort_and_school_must_exist(self):
+		self.assertRaises(frappe.ValidationError, self._save, required_cohorts="NOPE26")
+		self.assertRaises(frappe.ValidationError, self._save, school="ZZ")
+
+	def test_category_belongs_to_one_school(self):
+		with self.assertRaises(frappe.ValidationError) as e:
+			self._ins("C2", school="SB", category="CAT_A")
+		self.assertIn("SA", str(e.exception))
+		self._ins("C3", school="SA", category="CAT_A")  # same school: fine
+
+
+class PlanRulesAndRooms(unittest.TestCase):
+	@classmethod
+	def setUpClass(cls):
+		cls._own_connection = _connect()
+
+	@classmethod
+	def tearDownClass(cls):
+		if cls._own_connection:
+			frappe.destroy()
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		h = frappe.generate_hash(length=5)
+		self.campus = frappe.get_doc({"doctype": "TT Campus", "campus_name": f"_TT Campus {h}"}).insert().name
+		self.school = frappe.get_doc({"doctype": "TT School", "campus": self.campus, "school_code": "SA", "school_name": "SA"}).insert().name
+
+		def plan(start, end, campus=None):
+			return frappe.get_doc({"doctype": "TT Plan", "plan_name": f"_TT Plan {frappe.generate_hash(length=6)}", "campus": campus or self.campus,
+								   "start_date": start, "end_date": end}).insert().name  # fmt: skip
+
+		self.plan = plan("2027-01-18", "2027-05-08")
+		self.overlap = plan("2027-04-01", "2027-08-01")
+		self.later = plan("2027-07-01", "2027-11-01")
+		other = frappe.get_doc({"doctype": "TT Campus", "campus_name": f"_TT Other {h}"}).insert().name
+		self.elsewhere = plan("2027-01-01", "2027-12-31", other)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def _person(self, role):
+		from timetable_app.api import roles
+
+		user = frappe.get_doc({"doctype": "User", "email": f"{role.lower()}-{frappe.generate_hash(length=5)}@example.com", "first_name": role, "send_welcome_email": 0}).insert().name
+		roles.save_person_access(user, roles=[{"role": role, "schools": [self.school]}])
+		return user
+
+	def test_overlapping_plans_on_the_same_campus(self):
+		from timetable_app.api.scheduler import overlapping_plans
+
+		self.assertEqual([o.name for o in overlapping_plans(self.plan)], [self.overlap])
+
+	def test_who_can_change_preferences(self):
+		from timetable_app.api.scheduler import save_preferences
+
+		po, pc = self._person("PO_RW"), self._person("PC_RW")
+		save_preferences(self.plan, {"w_meeting": 150_000, "time_limit": 20})  # programme office: everything
+		frappe.set_user(po)
+		save_preferences(self.plan, {"w_faculty_rest": 250_000, "preferences_off": "layout"})
+		with self.assertRaises(frappe.PermissionError):
+			save_preferences(self.plan, {"time_limit": 5})  # solver settings stay with the programme office
+		frappe.set_user(pc)
+		with self.assertRaises(frappe.PermissionError):
+			save_preferences(self.plan, {"w_meeting": 1})
+		frappe.set_user("Administrator")
+		p = frappe.db.get_value("TT Plan", self.plan, ["w_meeting", "w_faculty_rest", "time_limit", "preferences_off"], as_dict=True)
+		self.assertEqual((p.w_meeting, p.w_faculty_rest, p.time_limit, p.preferences_off), (150_000, 250_000, 20, "layout"))
 
 
 if __name__ == "__main__":

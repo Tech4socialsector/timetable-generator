@@ -244,6 +244,7 @@ def import_upload(plan: str, file_url: str) -> dict:
 	counts: Counter = Counter()
 	skipped: list[str] = []
 	frappe.local.tt_auto_faculty = []
+	frappe.local.tt_masters = {}  # Master Data loaded once for every row's checks
 	doctype = {"Categories": "TT Category", "Course_Plan": "TT Section"}
 	for item in _plan_items(plan, rows):
 		where = f"{item['sheet']} row {item['row']} ({item['key']})"
@@ -268,6 +269,9 @@ def import_upload(plan: str, file_url: str) -> dict:
 			frappe.db.rollback(save_point="tt_course_plan_row")
 			frappe.clear_last_message()
 			skipped.append(f"{where}: {frappe.utils.strip_html(str(e))}")
+	frappe.local.tt_masters = None
+	if added := ensure_categories(plan):
+		counts["Categories added from courses"] = added
 	auto = getattr(frappe.local, "tt_auto_faculty", None) or []
 	frappe.local.tt_auto_faculty = []
 	if auto:
@@ -284,6 +288,24 @@ def import_upload(plan: str, file_url: str) -> dict:
 		"faculty_added": sorted(set(auto)),
 		"faculty_to_check": faculty_to_check(plan),
 	}
+
+
+def ensure_categories(plan: str) -> int:
+	"""Every category the plan's courses use gets a Category record (APU workflow: categories populate from the
+	Course Plan). New ones have no Scheduling_Type yet, so generation asks the PO to set it."""
+	have = {(c or "").lower() for c in frappe.get_all("TT Category", filters={"plan": plan}, pluck="category_id")}
+	used = sorted({c.strip() for c in frappe.get_all("TT Section", filters={"plan": plan}, pluck="category", distinct=True) if c and c.strip()})
+	added = 0
+	for cid in used:
+		if cid.lower() in have:
+			continue
+		doc = frappe.get_doc({"doctype": "TT Category", "plan": plan, "category_id": cid, "category_name": cid, "choice_type": ""})
+		doc.flags.tt_system = True  # a consequence of the upload, not a person's edit: no school check or verification
+		# system step of the upload: the uploader may add courses without having rights on categories
+		doc.insert(ignore_permissions=True)
+		have.add(cid.lower())
+		added += 1
+	return added
 
 
 def faculty_to_check(plan: str) -> int:

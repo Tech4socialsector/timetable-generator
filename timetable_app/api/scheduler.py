@@ -16,6 +16,7 @@ from timetable_app.api.common import (
 	check_plan,
 	check_version,
 	entry_dicts,
+	is_manager,
 	loads,
 	lunch_slots,
 	plan_rows,
@@ -38,6 +39,66 @@ WEIGHT_MAP = {
 	"building": "w_building",
 	"layout": "w_layout",
 }
+
+
+def _version_weights(cfg: dict) -> dict:
+	"""A version's recorded weights on the current scale; versions from before the 1,00,000 scale recorded them out of
+	100 (and have no "weight_scale")."""
+	if cfg.get("weight_scale") == runner.WEIGHT_SCALE:
+		return {k: cfg.get(k, runner.WEIGHT_SCALE) for k in WEIGHT_MAP}
+	factor = runner.WEIGHT_SCALE // runner.OLD_WEIGHT_SCALE
+	return {k: cfg.get(k, runner.OLD_WEIGHT_SCALE) * factor for k in WEIGHT_MAP}
+
+
+def overlapping_plans(plan: str) -> list[dict]:
+	"""Other semester plans on the same campus whose dates overlap this one (they share the campus's rooms)."""
+	p = frappe.db.get_value("TT Plan", plan, ["campus", "start_date", "end_date"], as_dict=True)
+	if not (p and p.campus and p.start_date and p.end_date):
+		return []
+	return frappe.get_all(
+		"TT Plan",
+		filters={"campus": p.campus, "name": ("!=", plan), "start_date": ("<=", p.end_date), "end_date": (">=", p.start_date)},
+		fields=["name", "plan_name", "start_date", "end_date"],
+		order_by="start_date asc",
+	)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_overlapping_plans(plan: str) -> list[dict]:
+	check_plan(plan)
+	return [{**o, "start_date": str(o.start_date), "end_date": str(o.end_date)} for o in overlapping_plans(plan)]
+
+
+def can_edit_preferences(user: str | None = None) -> bool:
+	"""The programme office, or a Programme Office person with edit access to a school (APU workflow: the PO adjusts
+	penalties between generation runs). Hardcoded: PO_RW is a workflow role the permission table cannot express."""
+	from timetable_app.school_scope import role_schools
+
+	return is_manager() or bool(role_schools(user).get("PO_RW"))
+
+
+@frappe.whitelist(methods=["POST"])
+def save_preferences(plan: str, values: dict | str) -> None:
+	"""Save Rules & preferences. The programme office can change everything on the page; a school PO only the
+	preference weights and which preferences are switched off."""
+	check_plan(plan)
+	values = frappe.parse_json(values) if isinstance(values, str) else dict(values or {})
+	manager = is_manager()
+	if not manager and not can_edit_preferences():
+		frappe.throw(_("Only the programme office or a Programme Office (PO) editor can change preferences."), frappe.PermissionError)
+	allowed = {*WEIGHT_MAP.values(), "preferences_off"}
+	if manager:
+		allowed |= {"cross_term_overlap", "time_limit", "num_workers"}
+	refused = sorted(set(values) - allowed)
+	if refused:
+		frappe.throw(_("You cannot change {0} here.").format(", ".join(refused)), frappe.PermissionError)
+	doc = frappe.get_doc("TT Plan", plan)
+	if doc.status == "Finalised" or doc.frozen:
+		frappe.throw(_("This semester plan is finalised or frozen; reopen it to change preferences."))
+	for k, v in values.items():
+		doc.set(k, cint(v) if k in WEIGHT_MAP.values() or k in ("cross_term_overlap", "time_limit", "num_workers") else (v or ""))
+	# a school PO may lack write on the whole plan: this endpoint checked who may change which fields above
+	doc.save(ignore_permissions=not manager)
 
 
 def _data_rules(plan: str) -> list[dict]:
@@ -124,6 +185,9 @@ def check_readiness(plan: str) -> dict:
 			"rooms": len(sc.locations),
 		}
 	issues += _data_rules(plan)
+	for o in overlapping_plans(plan):
+		issues.append({"level": "warning", "code": "overlapping_plan", "sheet": "Rooms", "ref": o.name,
+					   "message": _("Semester plan {0} ({1} to {2}) overlaps this one on the same campus. Rooms are shared: mark the rooms it uses as unavailable in Classrooms & labs.").format(o.plan_name, o.start_date, o.end_date)})  # fmt: skip
 	pending = frappe.db.count("TT Change", {"plan": plan, "status": "Pending"})
 	if pending:
 		issues.append({"level": "warning", "code": "changes_not_verified", "sheet": "", "ref": "",
@@ -222,7 +286,7 @@ def generate(
 			"hint_from": hint_from or None,
 			"programme": programme,
 			"keep_from": keep_from or None,
-			"weights": json.dumps({**weights, "preferences_off": sorted(off), "cross_term_overlap": cint(p.cross_term_overlap), "num_workers": cint(p.num_workers) or 8}),
+			"weights": json.dumps({**weights, "weight_scale": runner.WEIGHT_SCALE, "preferences_off": sorted(off), "cross_term_overlap": cint(p.cross_term_overlap), "num_workers": cint(p.num_workers) or 8}),
 			"notes": notes,
 			"progress": json.dumps({"stage": "queued"}),
 		}
@@ -270,7 +334,7 @@ def run_version(version: str):
 		# what the run works on, shown on Check & generate while it runs
 		info = {"data": {"sections": len(sc.sections), "cohorts": len(sc.cohorts), "faculty": len(sc.faculty), "rooms": len(sc.locations)}}
 		_progress(version, {"stage": "building", "message": "Building the scheduling model", **info})
-		weights = {k: cfg.get(k, 100) for k in WEIGHT_MAP}
+		weights = _version_weights(cfg)
 		model, build_log = runner.quiet(runner.build_model, result.scenario, weights, bool(cfg.get("cross_term_overlap", 1)), result.section_reqs, plan_week(v.plan))
 		proto = model.model.Proto()
 		info["model"] = {"variables": len(proto.variables), "constraints": len(proto.constraints), "penalties": len(model.penalties)}

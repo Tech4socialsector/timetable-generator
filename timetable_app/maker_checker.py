@@ -22,7 +22,9 @@ from frappe.utils import now_datetime
 
 from timetable_app.school_scope import SCHOOL_ROLES, UNSCOPED_ROLES, record_schools, role_schools
 
-TRACKED = ("TT Section", "TT Category", "TT Faculty", "TT Meeting")
+# TT Faculty is not tracked: faculty availability is edited without verification (APU workflow doc); who teaches a
+# course is a TT Section change, which is.
+TRACKED = ("TT Section", "TT Category", "TT Meeting")
 NO_CHECK_FOR_PO = {"TT Category": {"choice_type", "choice_count"}}  # Scheduling_Type / Scheduling_Count
 SKIP_FIELDS = {"plan", "section_key"}
 TITLE = {

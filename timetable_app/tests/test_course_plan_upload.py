@@ -62,6 +62,18 @@ class CoursePlanUpload(unittest.TestCase):
 
 		return course_plan.import_upload(self.plan, self._file(content))
 
+	def test_categories_populate_from_the_course_plan(self):
+		from timetable_app.api.common import plan_rows
+		from timetable_app.api.master_checks import generation_checks
+
+		res = self._upload(_book([_sec("C1", category="NEWCAT")]))
+		self.assertEqual(res["counts"].get("Categories added from courses"), 1)
+		cat = frappe.db.get_value("TT Category", {"plan": self.plan, "category_id": "NEWCAT"}, ["category_name", "choice_type"], as_dict=True)
+		self.assertEqual((cat.category_name, cat.choice_type or ""), ("NEWCAT", ""))
+		codes = {i["code"] for i in generation_checks(plan_rows(self.plan)) if i["ref"] == "NEWCAT"}
+		self.assertEqual(codes, {"scheduling_type_missing"})  # the PO must set it before generating
+		self.assertEqual(self._upload(_book([_sec("C2", category="NEWCAT")]))["counts"].get("Categories added from courses"), None)
+
 	def test_si_no_is_kept_and_never_changes(self):
 		def book(rows):
 			cols = INPUT_SHEETS["Sections"]
@@ -96,15 +108,15 @@ class CoursePlanUpload(unittest.TestCase):
 	def test_second_upload_appends_and_updates_without_deleting(self):
 		self._upload(_book([_sec("C1", required_room_capacity=30), _sec("C2")], [{"Name": "Core", "ID": "CORE", "choice_type": "NONE"}]))
 		# another PO: changes C1's capacity, leaves its title empty, adds C3; C2 is not in the file
-		res = self._upload(_book([{**_sec("C1", required_room_capacity=45), "course_name": ""}, _sec("C3")]))
+		res = self._upload(_book([{**_sec("C1", required_room_capacity=35), "course_name": ""}, _sec("C3")]))
 		self.assertEqual(res["counts"]["Course_Plan updated"], 1)
 		self.assertEqual(res["counts"]["Course_Plan added"], 1)
 		secs = {s.course_code: s for s in frappe.get_all("TT Section", filters={"plan": self.plan}, fields=["course_code", "course_name", "required_room_capacity"])}
 		self.assertEqual(sorted(secs), ["C1", "C2", "C3"])  # C2 kept
-		self.assertEqual(secs["C1"].required_room_capacity, 45)
+		self.assertEqual(secs["C1"].required_room_capacity, 35)
 		self.assertEqual(secs["C1"].course_name, "C1 title")  # empty cell kept the stored value
 
-		res = self._upload(_book([_sec("C1", required_room_capacity=45)]))
+		res = self._upload(_book([_sec("C1", required_room_capacity=35)]))
 		self.assertEqual(res["counts"], {"Course_Plan unchanged": 1})
 		self.assertEqual(frappe.db.count("TT Room", {"plan": self.plan}), 1)  # master rooms not added twice
 
@@ -139,7 +151,7 @@ class CoursePlanUpload(unittest.TestCase):
 			update_permission_property("TT Section", "PC_RW", 0, ptype, 1)
 		add_permission("TT Plan", "PC_RW")
 		frappe.set_user(user.name)
-		url = self._file(_book([_sec("C1", faculty_id="new.person@example.edu"), _sec("C2", school="ZB")]))
+		url = self._file(_book([_sec("C1", faculty_id="new.person@example.edu"), _sec("C2", school="ZB", category="CORE_ZB")]))
 		rows = {r["key"]: r for r in course_plan.preview(self.plan, url)["rows"]}
 		self.assertEqual(rows["C2 section 1"]["action"], "error")
 		res = course_plan.import_upload(self.plan, url)

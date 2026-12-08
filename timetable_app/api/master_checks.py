@@ -245,3 +245,36 @@ def generation_checks(rows: dict) -> list[dict]:
 def validate_rows(rows: dict, campus: str | None) -> list[dict]:
 	"""All upload validations for workbook rows of a plan on ``campus``."""
 	return category_checks(rows) + master_checks(rows, load_masters(campus), campus or "")
+
+
+def check_section_on_save(doc) -> None:
+	"""The upload validations, applied when one course is added or changed in the app (APU workflow: "These validations
+	must also be enforced when updating existing data"). Errors stop the save; warnings are left to the readiness check."""
+	if doc.flags.tt_system or doc.flags.skip_master_checks or frappe.flags.in_install or frappe.flags.in_migrate:
+		return
+	from timetable_app.api.common import section_row
+
+	campus = frappe.db.get_value("TT Plan", doc.plan, "campus")
+	cache = getattr(frappe.local, "tt_masters", None)  # set by an upload: one load for all its rows
+	if cache is None:
+		masters = load_masters(campus)
+	else:
+		masters = cache[campus] if campus in cache else cache.setdefault(campus, load_masters(campus))
+	cats = [
+		{"ID": c.category_id, "Name": c.category_name, "choice_type": c.choice_type, "choice_count": c.choice_count}
+		for c in frappe.get_all("TT Category", filters={"plan": doc.plan}, fields=["category_id", "category_name", "choice_type", "choice_count"])
+	]
+	issues = master_checks({PLAN_SHEET: [section_row(doc)], "Categories": cats}, masters, campus or "")
+	school = (doc.school or "").strip().upper()
+	if doc.category and school:
+		others = frappe.get_all(
+			"TT Section",
+			filters={"plan": doc.plan, "category": doc.category, "name": ("!=", doc.name or ""), "school": ("is", "set")},
+			pluck="school", distinct=True,
+		)  # fmt: skip
+		other = sorted({o.strip().upper() for o in others} - {school, ""})
+		if other:
+			issues.append(_issue("error", "category_multi_school", f"Category '{doc.category}' is already used by {', '.join(other)}. Each school needs its own categories.", PLAN_SHEET, doc.category))
+	errors = [i["message"] for i in issues if i["level"] == "error"]
+	if errors:
+		frappe.throw("<br>".join(frappe.utils.escape_html(m) for m in errors[:5]), title=frappe._("Check against Master Data"))

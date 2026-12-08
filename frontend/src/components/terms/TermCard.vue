@@ -22,6 +22,15 @@
         <dd class="text-[20px] font-semibold tabular-nums">{{ t[1] }}</dd>
       </div>
     </dl>
+    <!-- next cycle: last cycle's inputs (same Excel format as the upload) and its published timetable (APU workflow) -->
+    <div class="flex flex-wrap gap-2 text-[12.5px]">
+      <button type="button" class="tt-btn sm" @click.stop.prevent="download('timetable_app.api.data_io.export_inputs', { plan: term.name })">
+        <span class="lucide-file-spreadsheet size-3.5" aria-hidden="true" /> Inputs (Excel)
+      </button>
+      <button v-if="term.active_version" type="button" class="tt-btn sm" @click.stop.prevent="download('timetable_app.api.reports.download', { version: term.active_version, report: 'full' })">
+        <span class="lucide-calendar-range size-3.5" aria-hidden="true" /> Timetable (Excel)
+      </button>
+    </div>
     <div class="mt-auto flex items-center text-[12.5px] text-[var(--tt-muted)]">
       <span>{{ term.start_date ? `${fmtDate(term.start_date)} to ${fmtDate(term.end_date)}` : 'Dates not set' }}</span>
       <span class="ml-auto inline-flex items-center gap-1 font-medium text-[var(--tt-accent)]">Open <span class="lucide-arrow-right size-3.5" aria-hidden="true" /></span>
@@ -30,6 +39,8 @@
 </template>
 
 <script setup>
+import { download } from '@/utils/api'
+
 defineProps({ term: { type: Object, required: true } })
 const STATUS_PILL = { Setup: '', Ready: 'acc', Generated: 'warn', Finalised: 'ok' }
 const fmtDate = (d) => (d ? new Date(`${d}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '…')

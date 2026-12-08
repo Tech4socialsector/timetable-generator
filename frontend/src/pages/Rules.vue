@@ -10,7 +10,7 @@
       <ul class="grid gap-x-6 gap-y-1.5 text-sm text-ink-gray-7 sm:grid-cols-2">
         <li v-for="h in HARD" :key="h" class="flex gap-2"><span class="lucide-lock mt-0.5 size-3.5 shrink-0 text-ink-gray-5" />{{ h }}</li>
       </ul>
-      <Switch v-model="form.cross_term_overlap" :disabled="!canEdit" label="Prevent double booking across overlapping terms"
+      <Switch v-model="form.cross_term_overlap" :disabled="!canEditAll" label="Prevent double booking across overlapping terms"
         description="Recommended. Without it, rooms and faculty can be double booked between different terms whose dates overlap (the original engine's behaviour)." />
     </section>
 
@@ -18,36 +18,37 @@
       <div class="flex flex-wrap items-center gap-3">
         <div>
           <h2 class="font-medium text-ink-gray-8">Preferences <span class="font-normal text-ink-gray-5">(soft constraints)</span></h2>
-          <p class="text-sm text-ink-gray-5">Switch off the preferences this cycle should ignore. For the rest, the weight sets how hard the solver tries: 100 is standard.</p>
+          <p class="text-sm text-ink-gray-5">Switch off the preferences this cycle should ignore. For the rest, the weight sets how hard the solver tries: 1,00,000 is standard.</p>
         </div>
         <TabButtons class="ml-auto" :model-value="preset" :options="Object.entries(PRESETS).map(([value, p]) => ({ label: p.label, value }))" @update:model-value="applyPreset" />
       </div>
       <div class="tt-notice !block !text-[13.5px]">
         <div class="mb-1.5 flex items-center gap-2 font-semibold"><span class="ic lucide-calculator size-4" aria-hidden="true" /> How weights work</div>
-        <p class="mb-1.5"><code class="rounded bg-[var(--tt-surface)] px-1.5 py-0.5 text-[13px]">penalty used = original penalty × weight ÷ 100</code></p>
+        <p class="mb-1.5"><code class="rounded bg-[var(--tt-surface)] px-1.5 py-0.5 text-[13px]">penalty used = original penalty × weight ÷ 1,00,000</code></p>
         <ul class="list-disc space-y-0.5 pl-5">
           <li>The <b>original penalty</b> is what APU's original solver charges for each miss (shown under each preference).</li>
-          <li><b>100</b> keeps it as it was; <b>200</b> makes a miss twice as costly; <b>50</b> half; <b>0</b> or switching it off ignores it.</li>
+          <li><b>1,00,000</b> keeps it as it was; <b>2,00,000</b> makes a miss twice as costly; <b>50,000</b> half; <b>0</b> or switching it off ignores it.</li>
           <li>The solver looks for the timetable with the lowest <b>total penalty</b> over all misses; that total is the version's “Penalty” (lower is better).</li>
           <li>Only the sizes relative to each other matter. Hard constraints above are never traded against preferences.</li>
-          <li v-if="example">Example: faculty rest at {{ example.weight }} → {{ fmt(example.base) }} × {{ example.weight }} ÷ 100 = <b>{{ fmt(example.used) }}</b> per back-to-back class.</li>
+          <li v-if="example">Example: faculty rest at {{ fmt(example.weight) }} → {{ fmt(example.base) }} × {{ fmt(example.weight) }} ÷ 1,00,000 = <b>{{ fmt(example.used) }}</b> per back-to-back class.</li>
         </ul>
       </div>
       <div class="divide-y divide-outline-gray-1 rounded-xl border border-outline-gray-2 bg-surface-base">
-        <div v-for="r in RULES" :key="r.field" class="grid items-center gap-3 p-4 sm:grid-cols-[2.75rem_1fr_16rem_3.5rem]" :class="{ 'bg-[var(--tt-surface-2)]': off.has(r.key) }">
+        <div v-for="r in RULES" :key="r.field" class="grid items-center gap-3 p-4 sm:grid-cols-[2.75rem_1fr_14rem_8rem]" :class="{ 'bg-[var(--tt-surface-2)]': off.has(r.key) }">
           <Switch :model-value="!off.has(r.key)" :disabled="!canEdit" :aria-label="`Apply ${r.label}`" @update:model-value="(on) => toggle(r.key, on)" />
           <div :class="{ 'opacity-60': off.has(r.key) }">
             <div class="text-sm font-medium text-ink-gray-8">{{ r.label }}</div>
             <div class="text-xs text-ink-gray-5">{{ r.help }}</div>
             <div v-for="(part, i) in penalties[r.key] || []" :key="i" class="mt-1 text-[12px] tabular-nums text-[var(--tt-muted)]">
               <template v-if="off.has(r.key) || !form[r.field]">Ignored ({{ part.what }})</template>
-              <template v-else>{{ fmt(part.base) }} × {{ form[r.field] }} ÷ 100 = <b class="text-[var(--tt-fg)]">{{ fmt(used(part.base, form[r.field])) }}</b> per {{ part.what }}</template>
+              <template v-else>{{ fmt(part.base) }} × {{ fmt(form[r.field]) }} ÷ 1,00,000 = <b class="text-[var(--tt-fg)]">{{ fmt(used(part.base, form[r.field])) }}</b> per {{ part.what }}</template>
             </div>
           </div>
-          <Slider :model-value="[form[r.field]]" :min="0" :max="300" :step="10" :disabled="!canEdit || off.has(r.key)" @update:model-value="(v) => (form[r.field] = v[0])" />
+          <Slider :model-value="[form[r.field]]" :min="0" :max="3 * SCALE" :step="SCALE / 100" :disabled="!canEdit || off.has(r.key)" @update:model-value="(v) => (form[r.field] = v[0])" />
           <div class="text-right text-sm tabular-nums">
             <span v-if="off.has(r.key)" class="tt-pill">Off</span>
-            <span v-else :class="form[r.field] === 100 ? 'text-ink-gray-5' : 'font-medium text-ink-gray-9'">{{ form[r.field] }}</span>
+            <TextInput v-else :model-value="form[r.field]" type="number" min="0" :max="10 * SCALE" step="1000" :disabled="!canEdit" class="text-right"
+              :aria-label="`${r.label} weight`" @update:model-value="(v) => (form[r.field] = Math.max(0, Math.min(10 * SCALE, Math.round(Number(v) || 0))))" />
           </div>
         </div>
       </div>
@@ -56,9 +57,9 @@
     <section class="space-y-3">
       <h2 class="font-medium text-ink-gray-8">Solver</h2>
       <div class="grid gap-4 sm:grid-cols-2">
-        <TextInput v-model.number="form.time_limit" type="number" label="Time limit (minutes)" :disabled="!canEdit"
+        <TextInput v-model.number="form.time_limit" type="number" label="Time limit (minutes)" :disabled="!canEditAll"
           description="Large semester plans need 30–90 minutes to find a good timetable. The best timetable found so far is kept." />
-        <TextInput v-model.number="form.num_workers" type="number" label="Solver threads" :disabled="!canEdit" description="CPU cores used while generating (1–64)." />
+        <TextInput v-model.number="form.num_workers" type="number" label="Solver threads" :disabled="!canEditAll" description="CPU cores used while generating (1–64)." />
       </div>
     </section>
   </div>
@@ -72,9 +73,13 @@ import PageIntro from '@/components/PageIntro.vue'
 import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
 import { api } from '@/utils/api'
+import { session } from '@/session'
 
 const plan = usePlan()
-const { canEdit } = useEditing()
+// weights and switches: programme office or a school PO editor; the other settings: programme office only
+const { open: planOpen } = useEditing()
+const canEdit = computed(() => planOpen.value && !!session.can_edit_preferences)
+const canEditAll = computed(() => planOpen.value && session.is_manager)
 const HARD = [
   'No room double booking', 'No student (cohort) clash', 'Room capacity fits the section', 'Faculty only when available',
   'Multiple sessions of a section on different days', 'Right room type (classroom / lab)', 'Rooms only when available',
@@ -89,17 +94,19 @@ const RULES = [
   { key: 'building', field: 'w_building', label: 'Preferred building', help: 'Use the section’s preferred building.' },
   { key: 'layout', field: 'w_layout', label: 'Preferred room layout', help: 'Use a room with the requested layout.' },
 ]
+// weight that keeps the original solver's penalty (engine/runner.py WEIGHT_SCALE)
+const SCALE = 100000
 const PRESETS = {
-  balanced: { label: 'Standard', w: { w_meeting: 100, w_faculty_rest: 100, w_faculty_free_day: 100, w_session_gap: 100, w_balance: 100, w_building: 100, w_layout: 100 } },
-  faculty: { label: 'Faculty-friendly', w: { w_meeting: 100, w_faculty_rest: 200, w_faculty_free_day: 200, w_session_gap: 100, w_balance: 60, w_building: 100, w_layout: 100 } },
-  student: { label: 'Student-friendly', w: { w_meeting: 100, w_faculty_rest: 60, w_faculty_free_day: 60, w_session_gap: 150, w_balance: 200, w_building: 80, w_layout: 80 } },
+  balanced: { label: 'Standard', w: { w_meeting: 100000, w_faculty_rest: 100000, w_faculty_free_day: 100000, w_session_gap: 100000, w_balance: 100000, w_building: 100000, w_layout: 100000 } },
+  faculty: { label: 'Faculty-friendly', w: { w_meeting: 100000, w_faculty_rest: 200000, w_faculty_free_day: 200000, w_session_gap: 100000, w_balance: 60000, w_building: 100000, w_layout: 100000 } },
+  student: { label: 'Student-friendly', w: { w_meeting: 100000, w_faculty_rest: 60000, w_faculty_free_day: 60000, w_session_gap: 150000, w_balance: 200000, w_building: 80000, w_layout: 80000 } },
 }
 const form = ref(null)
 const saving = ref(false)
 // the original solver's penalty per miss for each preference (engine/runner.py), scaled by the weight
 const penaltyInfo = createResource({ url: 'timetable_app.api.scheduler.get_penalty_info', method: 'GET', auto: true, onError: () => {} })
 const penalties = computed(() => penaltyInfo.data || {})
-const used = (base, weight) => Math.max(0, Math.round((base * Number(weight || 0)) / 100))
+const used = (base, weight) => Math.max(0, Math.round((base * Number(weight || 0)) / SCALE))
 const fmt = (n) => Number(n).toLocaleString('en-IN')
 const example = computed(() => {
   const base = penalties.value.faculty_rest?.[0]?.base
@@ -129,7 +136,10 @@ load()
 async function save() {
   saving.value = true
   try {
-    await api('frappe.client.set_value', { doctype: 'TT Plan', name: plan.name, fieldname: { ...form.value, cross_term_overlap: form.value.cross_term_overlap ? 1 : 0, preferences_off: RULES.filter((r) => off.value.has(r.key)).map((r) => r.key).join(',') } })
+    const weights = Object.fromEntries(RULES.map((r) => [r.field, form.value[r.field]]))
+    const values = { ...weights, preferences_off: RULES.filter((r) => off.value.has(r.key)).map((r) => r.key).join(',') }
+    if (canEditAll.value) Object.assign(values, { cross_term_overlap: form.value.cross_term_overlap ? 1 : 0, time_limit: form.value.time_limit, num_workers: form.value.num_workers })
+    await api('timetable_app.api.scheduler.save_preferences', { plan: plan.name, values })
     toast.success('Rules saved')
     plan.reload()
   } finally {

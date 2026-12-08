@@ -77,7 +77,7 @@ def get_pending_refs(plan: str, doctype: str) -> list[str]:
 	"""Records of one type with a change waiting for verification (for the Pending tag on list pages)."""
 	check_plan(plan)
 	if doctype not in TRACKED:
-		frappe.throw(_("Changes to {0} are not verified.").format(doctype))
+		return []  # not verified (e.g. faculty availability): nothing is ever pending
 	return frappe.get_list("TT Change", filters={"plan": plan, "ref_doctype": doctype, "status": "Pending"}, pluck="ref_name", limit_page_length=0)
 
 

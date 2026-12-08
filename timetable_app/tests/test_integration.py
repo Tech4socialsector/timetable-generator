@@ -102,7 +102,7 @@ class TimetableIntegration(unittest.TestCase):
 	def test_plan_defaults(self):
 		p = frappe.get_doc("TT Plan", self.plan)
 		self.assertEqual([s.slot_index for s in p.slots], [0, 1, 2, 3, 4, 5])
-		self.assertEqual(p.w_meeting, 100)
+		self.assertEqual(p.w_meeting, 100000)
 
 	def test_preview_and_import(self):
 		from timetable_app.api import data_io
@@ -218,13 +218,13 @@ class TimetableIntegration(unittest.TestCase):
 		p.preferences_off = "layout, Faculty_Rest"
 		p.save()
 		self.assertEqual(p.preferences_off, "faculty_rest,layout")  # known keys, in rule order
-		self.assertEqual(p.w_faculty_rest, 100)  # the weight is kept for when it is switched back on
+		self.assertEqual(p.w_faculty_rest, 100000)  # the weight is kept for when it is switched back on
 		p.preferences_off = "faculty_rest,nonsense"
 		self.assertRaises(frappe.ValidationError, p.save)
 		frappe.db.set_value("TT Plan", self.plan, "preferences_off", "faculty_rest,meeting")
 		v = frappe.get_doc("TT Version", self._generate())
 		cfg = json.loads(v.weights)
-		self.assertEqual((cfg["faculty_rest"], cfg["meeting"], cfg["balance"]), (0, 0, 100))
+		self.assertEqual((cfg["faculty_rest"], cfg["meeting"], cfg["balance"]), (0, 0, 100000))
 		self.assertEqual(cfg["preferences_off"], ["faculty_rest", "meeting"])
 		rules = {x["rule"] for x in json.loads(v.violations or "[]")}
 		self.assertFalse(rules & {"faculty_rest", "meeting"})

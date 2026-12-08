@@ -149,6 +149,7 @@ def import_workbook(plan: str, file_url: str, import_timetable: int = 0) -> dict
 	def insert(doctype, values, ref):
 		doc = frappe.get_doc({"doctype": doctype, "plan": plan, **values})
 		doc.flags.skip_unique = True
+		doc.flags.skip_master_checks = True  # whole-workbook import: validated as a whole before it starts
 		try:
 			doc.insert()
 			counts[doctype] += 1
@@ -398,6 +399,7 @@ def create_plan(
 			for row in frappe.get_all(dt, filters={"plan": copy_from}, fields=["*"], limit_page_length=0):
 				doc = frappe.get_doc({"doctype": dt, "plan": p.name, **{k: v for k, v in row.items() if k not in skip}})
 				doc.flags.skip_unique = True
+				doc.flags.skip_master_checks = True  # a copy of a plan's data, checked by the readiness check
 				doc.insert()
 	return p.name
 
@@ -422,6 +424,16 @@ def get_options(plan: str) -> dict:
 	for r in frappe.get_all("TT Section", filters={"plan": plan}, fields=["required_cohorts", "optional_cohorts"], limit_page_length=0):
 		cohorts.update(split_list(r.required_cohorts or "", upper=True))
 		cohorts.update(split_list(r.optional_cohorts or "", upper=True))
+	campus = frappe.db.get_value("TT Plan", plan, "campus")
+	# dropdowns offer the campus's Master Data (APU workflow: faculty and cohorts from the master lists)
+	faculty = {
+		(f.faculty_id or "").lower(): {"faculty_id": (f.faculty_id or "").lower(), "faculty_name": f.faculty_name}
+		for f in frappe.get_all("TT Faculty", filters={"plan": plan}, fields=["faculty_id", "faculty_name"], limit_page_length=0)
+	}
+	if campus:
+		for f in frappe.get_all("TT Faculty Master", filters={"campus": campus, "disabled": 0}, fields=["faculty_id", "faculty_name"], limit_page_length=0):
+			faculty.setdefault((f.faculty_id or "").lower(), {"faculty_id": (f.faculty_id or "").lower(), "faculty_name": f.faculty_name})
+		cohorts.update(c.upper() for c in frappe.get_all("TT Cohort", filters={"campus": campus, "disabled": 0}, pluck="cohort_id") if c)
 	for r in frappe.get_all("TT Room", filters={"plan": plan}, fields=["building", "layouts", "lab_type"], limit_page_length=0):
 		if r.building:
 			buildings_layouts["buildings"].add(r.building)
@@ -434,7 +446,7 @@ def get_options(plan: str) -> dict:
 		"category_schools": _category_schools(plan),
 		"terms": frappe.get_all("TT Term", filters={"plan": plan}, fields=["term_id", "start_date", "end_date"], order_by="start_date asc", limit_page_length=0),
 		"categories": frappe.get_all("TT Category", filters={"plan": plan}, fields=["category_id", "category_name", "choice_type"], order_by="category_id asc", limit_page_length=0),
-		"faculty": frappe.get_all("TT Faculty", filters={"plan": plan}, fields=["faculty_id", "faculty_name"], order_by="faculty_name asc", limit_page_length=0),
+		"faculty": sorted((f for k, f in faculty.items() if k), key=lambda f: (f["faculty_name"] or f["faculty_id"]).lower()),
 		"rooms": frappe.get_all("TT Room", filters={"plan": plan}, fields=["room_id", "room_name", "room_type", "capacity", "building", "lab_type"], order_by="room_name asc", limit_page_length=0),
 		"cohorts": sorted(cohorts),
 		"schools": vals("TT Section", "school"),

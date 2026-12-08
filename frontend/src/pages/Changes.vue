@@ -31,8 +31,13 @@
       <p v-else-if="!p.require_verification" class="tt-notice"><span class="ic lucide-info size-4 shrink-0" aria-hidden="true" />
         <span>Verification is off, so changes are not logged here. The programme office turns it on after the initial bulk upload.</span></p>
 
-      <div v-if="status === 'Pending' && verifiable.length > 1" class="flex items-center gap-3">
-        <button type="button" class="tt-btn sm" :disabled="busy" @click="verify(verifiable.map((c) => c.name))">
+      <div v-if="status === 'Pending' && verifiable.length" class="flex flex-wrap items-center gap-3">
+        <button type="button" class="tt-btn sm primary" :disabled="busy || !selected.size" @click="verify([...selected])">
+          <span class="lucide-check size-4" aria-hidden="true" /> Verify selected ({{ selected.size }})
+        </button>
+        <button type="button" class="tt-btn sm" :disabled="busy" @click="selected = new Set(verifiable.map((c) => c.name))">Select all I can verify</button>
+        <button v-if="selected.size" type="button" class="tt-btn sm" :disabled="busy" @click="selected = new Set()">Clear selection</button>
+        <button v-if="verifiable.length > 1" type="button" class="tt-btn sm ml-auto" :disabled="busy" @click="verify(verifiable.map((c) => c.name))">
           <span class="lucide-check-check size-4" aria-hidden="true" /> Verify all {{ verifiable.length }} I can verify
         </button>
       </div>
@@ -44,6 +49,8 @@
 
       <article v-for="c in shown" :key="c.name" class="tt-card !gap-3">
         <header class="flex flex-wrap items-start gap-x-3 gap-y-2">
+          <input v-if="c.status === 'Pending' && c.can_check" type="checkbox" class="mt-1 rounded border-outline-gray-3" :checked="selected.has(c.name)"
+            :aria-label="`Select ${c.title}`" @change="toggleSelected(c.name)" />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <b class="text-[15px]">{{ c.title }}</b>
@@ -112,11 +119,19 @@ function refresh() {
   load()
   plan.reload()
 }
+// several changes can be picked and verified at once (APU workflow)
+const selected = ref(new Set())
+function toggleSelected(name) {
+  const next = new Set(selected.value)
+  next.has(name) ? next.delete(name) : next.add(name)
+  selected.value = next
+}
 async function verify(names) {
   busy.value = true
   try {
     const n = await api('timetable_app.api.changes.verify', { changes: names })
     toast.success(n === 1 ? 'Change verified' : `${n} changes verified`)
+    selected.value = new Set()
     refresh()
   } finally {
     busy.value = false

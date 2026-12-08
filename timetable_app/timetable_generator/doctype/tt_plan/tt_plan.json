@@ -175,28 +175,28 @@
    "label": "Rules & preferences"
   },
   {
-   "default": "100",
+   "default": "100000",
    "fieldname": "w_meeting",
    "fieldtype": "Int",
    "idx": 15,
    "label": "Keep meeting slots free"
   },
   {
-   "default": "100",
+   "default": "100000",
    "fieldname": "w_faculty_rest",
    "fieldtype": "Int",
    "idx": 16,
    "label": "Faculty rest (no back-to-back)"
   },
   {
-   "default": "100",
+   "default": "100000",
    "fieldname": "w_faculty_free_day",
    "fieldtype": "Int",
    "idx": 17,
    "label": "Faculty free day"
   },
   {
-   "default": "100",
+   "default": "100000",
    "fieldname": "w_session_gap",
    "fieldtype": "Int",
    "idx": 18,
@@ -209,21 +209,21 @@
    "label": "Col2"
   },
   {
-   "default": "100",
+   "default": "100000",
    "fieldname": "w_balance",
    "fieldtype": "Int",
    "idx": 20,
    "label": "Balanced week"
   },
   {
-   "default": "100",
+   "default": "100000",
    "fieldname": "w_building",
    "fieldtype": "Int",
    "idx": 21,
    "label": "Preferred building"
   },
   {
-   "default": "100",
+   "default": "100000",
    "fieldname": "w_layout",
    "fieldtype": "Int",
    "idx": 22,
@@ -340,7 +340,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 21:00:00.000000",
+ "modified": "2026-12-08 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Plan",

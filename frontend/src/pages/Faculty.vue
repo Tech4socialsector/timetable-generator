@@ -1,6 +1,5 @@
 <template>
   <PageHead title="Faculty availability">
-    <Button v-if="canEdit" variant="solid" icon-left="lucide-plus" label="New faculty" @click="edit(null)" />
   </PageHead>
   <div class="tt-page">
     <PageIntro title="Faculty availability" icon="lucide-users" description="Faculty named in this cycle's Course Plan: when each can teach, and how their teaching load compares with the slots they are free." />

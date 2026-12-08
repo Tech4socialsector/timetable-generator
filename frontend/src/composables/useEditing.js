@@ -41,5 +41,5 @@ export function useEditing(doctype = null) {
     if (!schools.length) return !!unusedOk
     return anyOf ? schools.some((s) => mine.value.has(s)) : schools.every((s) => mine.value.has(s))
   }
-  return { canEdit, canEditRow, schoolAccess: access, slots }
+  return { canEdit, canEditRow, schoolAccess: access, slots, open }
 }
