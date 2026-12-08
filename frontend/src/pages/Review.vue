@@ -162,7 +162,8 @@ const byEntry = computed(() => issuesByEntry(checks.value))
 const actions = useVersionActions(() => ver.reload())
 
 const VIEWS = [
-  { label: 'Cohort', value: 'cohort' }, { label: 'Faculty', value: 'faculty' }, { label: 'Room', value: 'room' },
+  // Course: every section of one course (APU workflow: course-wise timetable)
+  { label: 'Cohort', value: 'cohort' }, { label: 'Course', value: 'course' }, { label: 'Faculty', value: 'faculty' }, { label: 'Room', value: 'room' },
   { label: 'Programme', value: 'programme' }, { label: 'Category', value: 'category' }, { label: 'All', value: 'all' },
 ]
 const view = ref(route.query.view || 'cohort')
@@ -182,6 +183,10 @@ const valueOptions = computed(() => {
     case 'room': return (data.value?.rooms || []).map((r) => ({ label: `${r.room_name} (${r.capacity || 0})`, value: r.room_id }))
     case 'programme': return uniq(e.flatMap((x) => x.program_ids))
     case 'category': return uniq(e.map((x) => x.category))
+    case 'course': {
+      const names = Object.fromEntries(e.map((x) => [x.course_code, x.course_name]))
+      return uniq(e.map((x) => x.course_code)).map((c) => ({ label: names[c] ? `${c} · ${names[c]}` : c, value: c }))
+    }
     default: return []
   }
 })
