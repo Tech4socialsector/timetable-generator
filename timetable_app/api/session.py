@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import frappe
 
-from timetable_app.api.common import check_plan, course_plan_faculty, is_manager, loads, split_list, week_payload
+from timetable_app.api.common import (
+	check_plan,
+	course_plan_faculty,
+	is_manager,
+	loads,
+	split_list,
+	week_payload,
+)
 from timetable_app.api.review import _hhmm
 from timetable_app.school_scope import school_access
 from timetable_app.timetable_generator.doctype.tt_settings.tt_settings import get_appearance

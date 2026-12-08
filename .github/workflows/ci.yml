@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (changed files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Base commit to compare with
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="origin/${{ github.base_ref }}"
+          elif [ -n "${{ github.event.before }}" ] && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            base="${{ github.event.before }}"
+          else
+            base="HEAD~1"
+          fi
+          echo "BASE=$(git merge-base "$base" HEAD)" >> "$GITHUB_ENV"
+
+      - name: App checks (patches, DocType JSON, conflict markers)
+        run: python .github/helper/check_app.py
+
+      - name: Python syntax
+        run: python -m compileall -q timetable_app
+
+      # The repo has older lint debt; new and changed code must be clean.
+      - name: Ruff on changed Python files
+        run: |
+          files=$(git diff --name-only --diff-filter=ACMR "$BASE" HEAD -- '*.py')
+          if [ -z "$files" ]; then echo "No Python files changed"; exit 0; fi
+          echo "$files"
+          uvx ruff check $files
+
+      - name: Frappe semgrep rules (new findings only)
+        run: |
+          git clone --depth 1 https://github.com/frappe/semgrep-rules.git "$RUNNER_TEMP/frappe-semgrep-rules"
+          uvx semgrep scan --config "$RUNNER_TEMP/frappe-semgrep-rules/rules" \
+            --baseline-commit "$BASE" --exclude frontend --exclude node_modules --error --metrics off
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+
+      - name: Install
+        working-directory: frontend
+        run: yarn install --frozen-lockfile
+
+      - name: Build
+        working-directory: frontend
+        run: yarn build
+
+  server-tests:
+    name: Server tests (MariaDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DB_ROOT_PASSWORD: root
+      BENCH: /home/runner/frappe-bench
+    services:
+      mariadb:
+        image: mariadb:11.8
+        ports:
+          - 3306:3306
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=2s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: System packages
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y -qq redis-server mariadb-client libmariadb-dev
+
+      - name: Bench (Frappe develop)
+        run: |
+          git config --global init.defaultBranch main
+          uv tool install frappe-bench
+          bench init "$BENCH" --frappe-branch develop --skip-assets --no-backups --python "$(which python)"
+          cd "$BENCH"
+          # only redis and the workers are needed for tests
+          sed -i '/^watch:/d;/^schedule:/d;/^web:/d;/^socketio:/d' Procfile
+
+      - name: Get app
+        working-directory: ${{ env.BENCH }}
+        run: bench get-app "$GITHUB_WORKSPACE" --skip-assets
+
+      - name: Site
+        working-directory: ${{ env.BENCH }}
+        run: |
+          bench start &> "$GITHUB_WORKSPACE/bench_start.log" &
+          bench new-site test_site --db-host 127.0.0.1 --db-root-username root --db-root-password "$DB_ROOT_PASSWORD" \
+            --admin-password admin --install-app timetable_app
+          bench --site test_site set-config allow_tests true
+
+      - name: Migrate (patches and DocType sync run clean)
+        working-directory: ${{ env.BENCH }}
+        run: bench --site test_site migrate
+
+      - name: Tests
+        working-directory: ${{ env.BENCH }}/sites
+        env:
+          TT_TEST_SITE: test_site
+        run: ../env/bin/python -m unittest discover -s ../apps/timetable_app/timetable_app/tests -t ../apps/timetable_app -v
+
+      - name: Bench log
+        if: always()
+        run: cat "$GITHUB_WORKSPACE/bench_start.log" || true

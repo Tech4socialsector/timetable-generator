@@ -93,6 +93,19 @@ def _role_description(role: str) -> str:
 	return ROLES.get(role, "")
 
 
+def _role_row(role: str, users: int) -> dict:
+	school = role in SCHOOL_ROLES
+	return {
+		"role": role,
+		"users": users,
+		"locked": role in APP_ROLES or school,
+		"kind": "app" if role in APP_ROLES else "school" if school else "other",
+		"description": _role_description(role),
+		"group": SCHOOL_ROLES[role][1] if school else None,
+		"can_edit": role.endswith("_RW") if school else None,
+	}
+
+
 @frappe.whitelist(methods=["GET"])
 def get_roles() -> dict:
 	_require_admin()
@@ -101,14 +114,7 @@ def get_roles() -> dict:
 	for r in frappe.get_all("Has Role", filters={"role": ("in", roles or [""]), "parenttype": "User"}, fields=["role", "parent"]):
 		counts[r.role] = counts.get(r.role, 0) + 1
 	return {
-		"roles": [
-			{"role": r, "users": counts.get(r, 0), "locked": r in APP_ROLES or r in SCHOOL_ROLES,
-			 "kind": "app" if r in APP_ROLES else "school" if r in SCHOOL_ROLES else "other",
-			 "description": _role_description(r),
-			 "group": SCHOOL_ROLES[r][1] if r in SCHOOL_ROLES else None,
-			 "can_edit": r.endswith("_RW") if r in SCHOOL_ROLES else None}
-			for r in roles
-		],  # fmt: skip
+		"roles": [_role_row(r, counts.get(r, 0)) for r in roles],
 		"campuses": frappe.get_all("TT Campus", pluck="name", order_by="name asc"),
 		"schools": _schools(),
 		"view_role": VIEW_ROLE,  # school-role holders keep it so they can sign in

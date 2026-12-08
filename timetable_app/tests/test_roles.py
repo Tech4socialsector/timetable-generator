@@ -170,6 +170,26 @@ class RolesAndPermissions(unittest.TestCase):
 			with self.assertRaises(frappe.ValidationError):
 				roles.save_person_access(self.user, roles=bad)
 
+	def test_patch_adds_default_rights_and_keeps_admin_choices(self):
+		from frappe.core.page.permission_manager import permission_manager as pm
+		from frappe.permissions import setup_custom_perms
+
+		from timetable_app.patches.v1_0 import school_role_default_rights
+
+		def rule(role):
+			return frappe.db.get_value("Custom DocPerm", {"parent": "TT Section", "role": role, "permlevel": 0}, ["read", "write", "create", "delete"])
+
+		setup_custom_perms("TT Section")  # as if an admin had customised it
+		frappe.db.delete("Custom DocPerm", {"parent": "TT Section", "role": ("in", ["PO_RW", "PC_RW"])})
+		pm.add("TT Section", "PO_RW", 0)
+		pm.update("TT Section", "PO_RW", 0, "read", 1)  # admin chose read only
+		school_role_default_rights.execute()
+		self.assertEqual(rule("PC_RW"), (1, 1, 1, 1))  # missing: added
+		self.assertEqual(rule("PO_RW"), (1, 0, 0, 0))  # admin choice kept
+		school_role_default_rights.execute()  # safe to run again
+		self.assertEqual(frappe.db.count("Custom DocPerm", {"parent": "TT Section", "role": "PC_RW"}), 1)
+		frappe.clear_cache(doctype="TT Section")
+
 	def test_patch_moves_old_school_roles(self):
 		from timetable_app.patches.v1_0 import school_roles_to_tags
 		from timetable_app.school_scope import school_access
