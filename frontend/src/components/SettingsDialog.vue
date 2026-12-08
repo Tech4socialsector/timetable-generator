@@ -7,10 +7,12 @@
           @click="tab = t.key">
           <span :class="t.icon" class="size-4" aria-hidden="true" /> {{ t.label }}
         </button>
+        <router-link v-if="session.can_manage_access" :to="{ name: 'Access' }" class="-mb-px ml-auto flex min-h-11 items-center gap-1.5 px-3.5 font-medium text-[var(--tt-accent)] hover:underline" @click="open = false">
+          <span class="lucide-key-round size-4" aria-hidden="true" /> Users &amp; access <span class="lucide-arrow-right size-3.5" aria-hidden="true" />
+        </router-link>
       </div>
 
-      <RolesTab v-if="tab === 'roles'" @navigate="open = false" />
-      <div v-else-if="settings.error"><ErrorMessage :message="errorMessage(settings.error)" /></div>
+      <div v-if="settings.error"><ErrorMessage :message="errorMessage(settings.error)" /></div>
       <div v-else-if="!settings.data" class="h-80 animate-pulse rounded-[10px] bg-surface-gray-2" />
       <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div class="flex min-w-0 flex-col gap-6">
@@ -103,7 +105,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { Button, createResource, Dialog, ErrorMessage, FileUploader, Select, TextInput, toast, call } from 'frappe-ui'
-import RolesTab from '@/components/settings/RolesTab.vue'
 import { useSettingsDialog } from '@/composables/useSettingsDialog'
 import { session } from '@/session'
 import { errorMessage } from '@/utils/api'
@@ -116,7 +117,6 @@ const COLOURS = [
 const KEYS = Object.keys(DEFAULT_APPEARANCE)
 const TABS = [
   { key: 'appearance', label: 'Appearance', icon: 'lucide-droplet' },
-  { key: 'roles', label: 'Roles & Permissions', icon: 'lucide-shield' },
 ]
 const tab = ref('appearance')
 const { open } = useSettingsDialog()

@@ -35,6 +35,8 @@ const close = () => (open.value = false)
 // Esc closes the panel wherever focus is, unless another dialog (e.g. a confirmation) is open on top of it
 function onKey(e) {
   if (e.key !== 'Escape' || !open.value || e.defaultPrevented) return
+  // a dropdown (select, multi-select, combobox) is open inside: Esc closes only that
+  if (document.querySelector('[data-reka-popper-content-wrapper]')) return
   const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
   if (dialogs.length && dialogs[dialogs.length - 1] !== panel.value) return
   e.preventDefault()

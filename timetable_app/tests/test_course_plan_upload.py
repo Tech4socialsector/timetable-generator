@@ -113,17 +113,18 @@ class CoursePlanUpload(unittest.TestCase):
 	def test_school_limited_uploader(self):
 		from timetable_app.api import course_plan
 
-		for role in ("ZA_PC_RW",):
-			if not frappe.db.exists("Role", role):
-				frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
 		user = frappe.get_doc({"doctype": "User", "email": f"po-{self.h.lower()}@example.com", "first_name": "PO", "send_welcome_email": 0}).insert()
-		user.add_roles("Timetable Viewer", "ZA_PC_RW")
+		user.add_roles("Timetable Viewer", "PC_RW")
+		za = frappe.get_all("TT School", filters={"school_code": "ZA"}, pluck="name")
+		self.assertTrue(za, "test setup should create school ZA")
+		for school in za:
+			frappe.get_doc({"doctype": "TT Role School", "user": user.name, "role": "PC_RW", "school": school}).insert()
 		from frappe.permissions import add_permission, update_permission_property
 
 		for ptype in ("read", "write", "create"):
-			add_permission("TT Section", "ZA_PC_RW")
-			update_permission_property("TT Section", "ZA_PC_RW", 0, ptype, 1)
-		add_permission("TT Plan", "ZA_PC_RW")
+			add_permission("TT Section", "PC_RW")
+			update_permission_property("TT Section", "PC_RW", 0, ptype, 1)
+		add_permission("TT Plan", "PC_RW")
 		frappe.set_user(user.name)
 		url = self._file(_book([_sec("C1", faculty_id="new.person@example.edu"), _sec("C2", school="ZB")]))
 		rows = {r["key"]: r for r in course_plan.preview(self.plan, url)["rows"]}

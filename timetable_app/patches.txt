@@ -6,3 +6,5 @@
 # Patches added in this section will be executed after doctypes are migrated
 timetable_app.patches.v1_0.link_plan_campus
 timetable_app.patches.v1_0.faculty_availability_checked
+timetable_app.patches.v1_0.school_roles_to_tags
+timetable_app.patches.v1_0.school_role_default_rights

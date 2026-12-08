@@ -39,6 +39,7 @@ export const NAV = [
     group: 'Admin',
     items: [
       { label: 'Activity & messages', icon: 'lucide-bell', route: 'Activity' },
+      { label: 'Users & access', icon: 'lucide-key-round', route: 'Access', app: true, adminOnly: true },
       { label: 'Settings', icon: 'lucide-settings', action: 'settings' },
     ],
   },
@@ -48,7 +49,13 @@ export const NAV = [
 export const HOME_NAV = [
   { group: 'Workspace', items: [{ label: 'Campuses', icon: 'lucide-map-pin', route: 'Campuses', app: true }] },
   { group: 'Setup & data', items: [{ label: 'Master Data', icon: 'lucide-database', route: 'MasterData', app: true }] },
-  { group: 'Admin', items: [{ label: 'Settings', icon: 'lucide-settings', action: 'settings' }] },
+  {
+    group: 'Admin',
+    items: [
+      { label: 'Users & access', icon: 'lucide-key-round', route: 'Access', app: true, adminOnly: true },
+      { label: 'Settings', icon: 'lucide-settings', action: 'settings' },
+    ],
+  },
 ]
 
 export const PAGE_TITLES = Object.fromEntries(

@@ -39,6 +39,7 @@ import { HOME_NAV, NAV } from '@/config/nav'
 import { useOptionalPlan } from '@/composables/usePlan'
 import { useSettingsDialog } from '@/composables/useSettingsDialog'
 import { useNavCollapsed } from '@/composables/useNavCollapsed'
+import { session } from '@/session'
 
 const props = defineProps({ drawer: Boolean }) // the mobile drawer is never collapsed
 const emit = defineEmits(['navigate'])
@@ -47,7 +48,8 @@ const collapsed = computed({ get: () => !props.drawer && stored.value, set: (v) 
 const plan = useOptionalPlan() // null on the plans list and Master Data
 const route = useRoute()
 
-const groups = computed(() => (plan ? NAV : HOME_NAV))
+// adminOnly items (Users & access) only for people who can manage access; the server checks again
+const groups = computed(() => (plan ? NAV : HOME_NAV).map((g) => ({ ...g, items: g.items.filter((i) => !i.adminOnly || session.can_manage_access) })))
 const ov = computed(() => plan?.overview.data)
 
 function to(item) {

@@ -20,7 +20,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
-from timetable_app.school_scope import UNSCOPED_ROLES, record_schools
+from timetable_app.school_scope import SCHOOL_ROLES, UNSCOPED_ROLES, record_schools, role_schools
 
 TRACKED = ("TT Section", "TT Category", "TT Faculty", "TT Meeting")
 NO_CHECK_FOR_PO = {"TT Category": {"choice_type", "choice_count"}}  # Scheduling_Type / Scheduling_Count
@@ -66,11 +66,11 @@ def maker_group(user: str, schools: set[str]) -> str:
 	roles = set(frappe.get_roles(user))
 	if roles & UNSCOPED_ROLES or user == "Administrator":
 		return "PO"
-	# school RW roles on the record's schools; a record with no school yet uses all of the person's school roles
+	# school RW roles tagged with the record's schools; a record with no school yet uses all of the person's RW roles
 	groups = {
-		r.split("_")[-2]
-		for r in roles
-		if r.endswith(("_PO_RW", "_PC_RW")) and (not schools or r.rsplit("_", 2)[0].upper() in schools)
+		SCHOOL_ROLES[r][0]
+		for r, tagged in role_schools(user).items()
+		if r.endswith("_RW") and (not schools or tagged & schools)
 	}
 	return "PO" if "PO" in groups else "PC" if "PC" in groups else "PO"
 
@@ -86,7 +86,7 @@ def can_check(change, user: str | None = None) -> bool:
 	# workflow roles: the programme office is the PO side of every school
 	if other == "PO" and (roles & UNSCOPED_ROLES or user == "Administrator"):
 		return True
-	mine = {r.rsplit("_", 2)[0].upper() for r in roles if r.endswith(f"_{other}_RW")}
+	mine = role_schools(user).get(f"{other}_RW", set())
 	return bool(mine & schools) if schools else bool(mine)
 
 

@@ -10,6 +10,7 @@ const routes = [
       { path: '', name: 'Campuses', component: () => import('./pages/Campuses.vue') },
       { path: 'campuses/:campus', name: 'Campus', component: () => import('./pages/Campus.vue'), props: true },
       { path: 'master-data/:list?', name: 'MasterData', component: () => import('./pages/MasterData.vue'), props: true },
+      { path: 'access', name: 'Access', component: () => import('./pages/Access.vue') },
     ],
   },
   {

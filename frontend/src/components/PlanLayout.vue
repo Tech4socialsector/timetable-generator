@@ -13,7 +13,7 @@
       <p v-if="session.school_access" class="tt-notice !rounded-none border-b border-[var(--tt-line)] px-6" role="status">
         <span class="ic lucide-school size-4 shrink-0" aria-hidden="true" />
         <span v-if="session.school_access.edit.length">You can view every school and change records of <b>{{ session.school_access.edit.join(', ') }}</b> only.</span>
-        <span v-else>You can view every school. Your school roles are read-only, so you can't change records.</span>
+        <span v-else>You can view every school. You can't change records: no school is tagged to a read-write role of yours.</span>
       </p>
       <router-view :key="$route.params.version || 'page'" />
     </div>

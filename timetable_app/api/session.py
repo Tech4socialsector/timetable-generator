@@ -31,6 +31,8 @@ def get_session() -> dict:
 		"roles": sorted(roles & APP_ROLES),
 		"is_manager": is_manager(),
 		"is_approver": bool(roles & {"Timetable Approver", "System Manager"}),
+		# Users & access page: permission management, which only a System Manager may do (api/roles.py checks it again)
+		"can_manage_access": "System Manager" in roles,
 		"has_access": has_app_permission(),
 		"appearance": get_appearance(),
 		# school-role holders edit only their own school's records (school_scope.py); null = not limited

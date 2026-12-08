@@ -54,7 +54,7 @@ class CampusAccess(unittest.TestCase):
 		from timetable_app.api.common import check_plan
 		from timetable_app.api.session import list_plans
 
-		self.assertEqual(roles.set_user_campuses(self.user.name, [self.a]), [self.a])
+		self.assertEqual(roles.set_user_campuses(self.user.name, [self.a])["campuses"], [self.a])
 		frappe.set_user(self.user.name)
 
 		self.assertEqual(self._mine("TT Plan"), {self.plans["a"]})  # strict: the plan without a campus is hidden too

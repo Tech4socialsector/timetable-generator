@@ -15,7 +15,7 @@ export function masterLists(look, opts) {
   return {
     schools: {
       label: 'Schools', single: 'school', icon: 'lucide-landmark', doctype: 'TT School', order: 'school_code asc',
-      intro: 'Schools own programmes, cohorts and faculty. The code is used in role names, e.g. SOD_PO_RW.',
+      intro: 'Schools own programmes, cohorts and faculty. People are tagged with their schools in Settings → Roles & Permissions.',
       fields: ['school_code', 'school_name', 'disabled'],
       search: ['school_code', 'school_name'],
       columns: [

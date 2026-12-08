@@ -2,17 +2,23 @@
 
 import frappe
 
+from timetable_app.school_scope import SCHOOL_ROLES
+
 ROLES = {
-	"Timetable Manager": "Programme office: maintains data, generates and adjusts timetables.",
-	"Timetable Approver": "Reviews and approves submitted timetable versions.",
-	"Timetable Viewer": "Read-only access to plans and timetables.",
+	"Timetable Manager": "Programme office: sets up data for every school, generates and adjusts timetables.",
+	"Timetable Approver": "Reviews and approves timetable versions.",
+	"Timetable Viewer": "Can sign in and view terms and timetables, but not change them.",
+	# school roles: which schools each holder works on is tagged per person (TT Role School)
+	**{role: f"{group} · {access}" for role, (_g, group, access) in SCHOOL_ROLES.items()},
 }
 
 
 def ensure_roles():
 	for role in ROLES:
 		if not frappe.db.exists("Role", role):
-			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(ignore_permissions=True)
+			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(
+				ignore_permissions=True
+			)
 
 
 def after_install():
