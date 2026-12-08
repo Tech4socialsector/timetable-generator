@@ -18,30 +18,9 @@
       <Button v-if="hasFilters || search" variant="ghost" icon-left="lucide-x" label="Clear" @click="clear" />
       <div class="ml-auto flex items-center gap-1.5">
         <span class="mr-1 text-sm tabular-nums text-ink-gray-5">{{ filtered.length === rows.length ? `${rows.length} records` : `${filtered.length} of ${rows.length}` }}</span>
-        <Popover v-if="hideable.length">
-          <template #trigger>
-            <Button icon-left="lucide-columns-3" :label="`Columns ${visibleColumns.length}/${columns.length}`" />
-          </template>
-          <template #default="{ close }">
-            <div class="w-72 rounded-lg border border-outline-gray-2 bg-surface-base p-2 text-sm" style="box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14)">
-              <div class="flex gap-1 border-b border-outline-gray-1 pb-2">
-                <Button size="sm" label="All (Excel view)" @click="setAll(true)" />
-                <Button v-if="hasEssential" size="sm" :label="essentialDefault ? 'Default columns' : 'Essential'" @click="setEssential" />
-              </div>
-              <div class="tt-scroll max-h-80 overflow-y-auto py-1">
-                <template v-for="g in chooserGroups" :key="g.label">
-                  <div v-if="g.label" class="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-gray-5">{{ g.label }}</div>
-                  <label v-for="c in g.columns" :key="c.key" class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-surface-gray-2" :class="alwaysShown(c) ? 'opacity-60' : ''">
-                    <input type="checkbox" class="rounded border-outline-gray-3" :checked="isVisible(c)" :disabled="alwaysShown(c)" @change="toggle(c)" />
-                    <span class="flex-1 truncate text-ink-gray-8">{{ c.label }}</span>
-                    <span v-if="c.sticky" class="lucide-pin size-3 text-ink-gray-5" />
-                  </label>
-                </template>
-              </div>
-              <div class="flex justify-end border-t border-outline-gray-1 pt-2"><Button size="sm" variant="solid" label="Done" @click="close" /></div>
-            </div>
-          </template>
-        </Popover>
+        <ColumnChooser :groups="chooserGroups" :visible="new Set(visibleColumns.map((c) => c.key))" :pinned="pins" :locked="alwaysShown"
+          :shown="visibleColumns.length" :total="columns.length" :has-essential="hasEssential" :essential-default="essentialDefault"
+          @toggle="toggle" @pin="togglePin" @all="setAll" @essential="setEssential" />
         <Button :icon="dense ? 'lucide-rows-3' : 'lucide-rows-2'" :label="dense ? 'Comfortable rows' : 'Compact rows'" :tooltip="dense ? 'Comfortable rows' : 'Compact rows'" variant="ghost" @click="setDense(!dense)" />
         <slot name="toolbar" />
       </div>
@@ -113,6 +92,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Button, Combobox, Popover, Select, TextInput } from 'frappe-ui'
 import CellValue from './CellValue.vue'
+import ColumnChooser from './ColumnChooser.vue'
 import ColumnFilter from './ColumnFilter.vue'
 import FilterPicker from './FilterPicker.vue'
 
@@ -148,10 +128,23 @@ const dense = ref(!!store.get('tt-dense'))
 const setDense = (v) => { dense.value = v; store.set('tt-dense', v) }
 const persist = () => colKey.value && store.set(colKey.value, [...hidden.value])
 
-const hideable = computed(() => props.columns.filter((c) => !alwaysShown(c)))
 const hasEssential = computed(() => props.columns.some((c) => c.essential))
 const isVisible = (c) => alwaysShown(c) || !hidden.value.has(c.key)
-const visibleColumns = computed(() => props.columns.filter(isVisible))
+// pinned columns (the page's sticky ones until the viewer chooses) come first and stay on the left
+const pinKey = computed(() => (props.tableKey ? `tt-pins:${props.tableKey}` : null))
+const pins = ref(new Set((pinKey.value && store.get(pinKey.value)) || props.columns.filter((c) => c.sticky).map((c) => c.key)))
+const isPinned = (c) => pins.value.has(c.key)
+function togglePin(c) {
+  const next = new Set(pins.value)
+  next.has(c.key) ? next.delete(c.key) : next.add(c.key)
+  pins.value = next
+  if (next.has(c.key) && hidden.value.has(c.key)) toggle(c) // a pinned column is shown
+  if (pinKey.value) store.set(pinKey.value, [...next])
+}
+const visibleColumns = computed(() => {
+  const shown = props.columns.filter(isVisible)
+  return [...shown.filter(isPinned), ...shown.filter((c) => !isPinned(c))]
+})
 const chooserGroups = computed(() => {
   if (!props.essentialDefault) return [{ label: '', columns: props.columns }]
   const byLabel = (a, b) => a.label.localeCompare(b.label)
@@ -182,9 +175,9 @@ const tableWidth = computed(() => visibleColumns.value.reduce((n, c) => n + colW
 // ---- pinned (sticky) columns
 const scrolled = ref(false)
 const onScroll = (e) => (scrolled.value = e.target.scrollLeft > 0)
-const stickyCols = computed(() => visibleColumns.value.filter((c) => c.sticky))
+const stickyCols = computed(() => visibleColumns.value.filter(isPinned))
 function stickyStyle(c, head = false) {
-  if (!c.sticky) return head ? { zIndex: 1 } : {}
+  if (!isPinned(c)) return head ? { zIndex: 1 } : {}
   let left = 0
   for (const s of stickyCols.value) {
     if (s.key === c.key) break
@@ -194,7 +187,7 @@ function stickyStyle(c, head = false) {
 }
 function stickyClass(c) {
   const last = stickyCols.value[stickyCols.value.length - 1]
-  return c.sticky && last?.key === c.key && scrolled.value ? 'tt-sticky-edge' : ''
+  return isPinned(c) && last?.key === c.key && scrolled.value ? 'tt-sticky-edge' : ''
 }
 
 // ---- search / filter / sort
