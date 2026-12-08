@@ -18,7 +18,7 @@ from timetable_app.school_scope import school_access
 from timetable_app.timetable_generator.doctype.tt_settings.tt_settings import get_appearance
 from timetable_app.timetable_generator.utils import plan_week
 
-APP_ROLES = {"Timetable Manager", "Timetable Approver", "Timetable Viewer", "System Manager"}
+APP_ROLES = {"Timetable Super Admin", "Timetable Admin", "Timetable Manager", "Timetable Approver", "Timetable Viewer", "System Manager"}
 WRITE_DOCTYPES = ("TT Section", "TT Faculty", "TT Room", "TT Category", "TT Meeting", "TT Term", "TT Programme", "TT Plan",
                   "TT Programme Master", "TT Cohort", "TT Faculty Master", "TT Room Master", "TT Time Slot", "TT School", "TT Campus",
                   "TT Holiday", "TT Room Booking")
@@ -40,7 +40,9 @@ def get_session() -> dict:
 		"is_manager": is_manager(),
 		"is_approver": bool(roles & {"Timetable Approver", "System Manager"}),
 		# Users & access page: permission management, which only a System Manager may do (api/roles.py checks it again)
-		"can_manage_access": "System Manager" in roles,
+		"can_manage_access": bool(roles & {"System Manager", "Timetable Super Admin", "Timetable Admin"}),
+		# role rights (permission grids) and app roles stay with the System Manager
+		"can_manage_roles": "System Manager" in roles,
 		# Rules & preferences: programme office, or a school PO with edit access (api/scheduler.py checks again)
 		"can_edit_preferences": can_edit_preferences(),
 		"has_access": has_app_permission(),

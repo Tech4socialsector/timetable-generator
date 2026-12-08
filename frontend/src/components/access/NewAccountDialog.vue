@@ -23,6 +23,8 @@ import { Button, Dialog, ErrorMessage, FormControl } from 'frappe-ui'
 import { api, errorMessage } from '@/utils/api'
 
 const open = defineModel('open', { type: Boolean, default: false })
+// an Admin's new accounts start on their campuses (they can narrow it in the access panel next)
+const props = defineProps({ campuses: { type: Array, default: () => [] } })
 const emit = defineEmits(['created'])
 const form = reactive({ first_name: '', last_name: '', email: '', welcome: true })
 const error = ref('')
@@ -39,10 +41,10 @@ async function create() {
   error.value = ''
   try {
     const user = await api('timetable_app.api.roles.create_staff_user', {
-      email: form.email, first_name: form.first_name, last_name: form.last_name, send_welcome_email: form.welcome ? 1 : 0,
+      email: form.email, first_name: form.first_name, last_name: form.last_name, send_welcome_email: form.welcome ? 1 : 0, campuses: props.campuses,
     }, { silent: true })
     open.value = false
-    emit('created', { name: user, email: form.email, full_name: [form.first_name, form.last_name].filter(Boolean).join(' '), enabled: 1, campuses: [], roles: [] })
+    emit('created', { name: user, email: form.email, full_name: [form.first_name, form.last_name].filter(Boolean).join(' '), enabled: 1, campuses: [...props.campuses], roles: [], editable: true })
   } catch (e) {
     error.value = errorMessage(e)
   } finally {

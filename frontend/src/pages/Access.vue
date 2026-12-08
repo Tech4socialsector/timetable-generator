@@ -42,14 +42,14 @@
         <button type="button" class="flex items-center gap-1 self-start text-sm text-ink-gray-5 hover:text-ink-gray-8" @click="go({ tab: 'roles' })">
           <span class="lucide-arrow-left size-4" aria-hidden="true" /> All roles
         </button>
-        <RoleDetail :role="currentRole" :people="people.data" :schools="roles.data.schools" @add="openPerson(null, currentRole.role)" @person="openPerson" @delete="deleteRole" />
+        <RoleDetail :role="currentRole" :people="people.data" :schools="roles.data.schools" @add="openPerson(null, currentRole.role)" @person="openPerson" @delete="deleteRole" :can-manage-roles="roles.data.can_manage_roles" />
       </template>
-      <RolesGrid v-else :roles="roles.data.roles" :people="people.data" @open="(r) => go({ tab: 'roles', role: r })" @new="newRole" />
+      <RolesGrid v-else :roles="roles.data.roles" :people="people.data" :can-create="roles.data.can_manage_roles" @open="(r) => go({ tab: 'roles', role: r })" @new="newRole" />
     </template>
 
-    <PersonPanel v-if="ready" v-model:open="panelOpen" :person="panelPerson" :preset-role="panelRole" :roles="roles.data.roles" :campuses="roles.data.campuses"
-      :schools="roles.data.schools" :people="people.data" :view-role="roles.data.view_role" @saved="reload" />
-    <NewAccountDialog v-model:open="newOpen" @created="(p) => { reload(); openPerson(p) }" />
+    <PersonPanel v-if="ready" v-model:open="panelOpen" :person="panelPerson" :preset-role="panelRole" :roles="roles.data.roles.filter((r) => roles.data.grantable.includes(r.role))" :campuses="roles.data.campuses"
+      :schools="roles.data.schools" :people="people.data" :view-role="roles.data.view_role" :campus-scope="roles.data.campus_scope" @saved="reload" />
+    <NewAccountDialog v-model:open="newOpen" :campuses="roles.data?.campus_scope || []" @created="(p) => { reload(); openPerson(p) }" />
   </div>
 </template>
 

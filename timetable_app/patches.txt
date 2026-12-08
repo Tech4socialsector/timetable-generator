@@ -10,3 +10,4 @@ timetable_app.patches.v1_0.school_roles_to_tags
 timetable_app.patches.v1_0.school_role_default_rights
 timetable_app.patches.v1_0.plan_year_month_from_cycle
 timetable_app.patches.v1_0.weights_to_lakh_scale
+timetable_app.patches.v1_0.admin_role_rights

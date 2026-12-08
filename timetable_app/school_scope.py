@@ -28,7 +28,7 @@ from frappe import _
 from timetable_app.engine.scenario_builder import split_list
 
 # Hardcoded on purpose: the programme office edits every school; this boundary is what the permission table cannot express.
-UNSCOPED_ROLES = {"Timetable Manager", "System Manager"}
+UNSCOPED_ROLES = {"Timetable Manager", "System Manager", "Timetable Super Admin", "Timetable Admin"}
 GROUPS = (("PO", "Programme Office"), ("PC", "Programme Coordinator"))
 ACCESS = (("RO", "Read-only"), ("RW", "Read-write"))
 # the four school roles: {role: (group, group label, access label)}; which schools comes from TT Role School

@@ -18,7 +18,8 @@ from timetable_app.school_scope import SCHOOL_ROLES
 
 MODULE = "Timetable Generator"
 VIEW_ROLE = "Timetable Viewer"
-APP_ROLES = ["Timetable Manager", "Timetable Approver", "Timetable Viewer"]  # shipped with the app: cannot be removed here
+ADMIN_ROLE, SUPER_ADMIN_ROLE = "Timetable Admin", "Timetable Super Admin"
+APP_ROLES = ["Timetable Super Admin", "Timetable Admin", "Timetable Manager", "Timetable Approver", "Timetable Viewer"]  # shipped with the app: cannot be removed here
 NOT_LISTED = {"TT Role School"}  # who-works-on-which-school records: managed on the Users tab, not given to roles
 HIDDEN_ROLES = {"System Manager", "Administrator", "Guest", "All", "Desk User"}  # never edited from this screen
 PTYPES = ["read", "write", "create", "delete", "submit", "cancel", "amend"]
@@ -42,6 +43,32 @@ def _require_admin():
 	# which only a System Manager may do (the DocPerm table cannot guard itself).
 	if "System Manager" not in frappe.get_roles():
 		frappe.throw(_("Only a System Manager can manage roles and permissions."), frappe.PermissionError)
+
+
+# Roles a Timetable Admin / Super Admin may give or take away (APU workflow: admins configure the school-level roles
+# and assign people to them). App roles and role rights stay with the System Manager.
+GRANTABLE_BY_ADMINS = {*SCHOOL_ROLES, VIEW_ROLE}
+
+
+def _access_scope() -> set[str] | None:
+	"""Who may manage people on Users & access, and where. None: every campus (System Manager, Super Admin); a set:
+	an Admin's campuses. Hardcoded roles: the APU workflow defines these two admin roles by campus scope, which the
+	permission table cannot express."""
+	roles = set(frappe.get_roles())
+	if "System Manager" in roles or SUPER_ADMIN_ROLE in roles:
+		return None
+	if ADMIN_ROLE in roles:
+		from timetable_app.permissions import allowed_campuses
+
+		campuses = set(allowed_campuses() or [])
+		if not campuses:
+			frappe.throw(_("A Timetable Admin needs a campus. Ask a System Manager to set yours."), frappe.PermissionError)
+		return campuses
+	frappe.throw(_("Only a System Manager or a Timetable Admin can manage users and access."), frappe.PermissionError)
+
+
+def _is_system_manager() -> bool:
+	return "System Manager" in frappe.get_roles()
 
 
 # --------------------------------------------------------------------------- which roles
@@ -108,16 +135,20 @@ def _role_row(role: str, users: int) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_roles() -> dict:
-	_require_admin()
+	scope = _access_scope()
 	roles = _managed_roles()
 	counts: dict[str, int] = {}
 	for r in frappe.get_all("Has Role", filters={"role": ("in", roles or [""]), "parenttype": "User"}, fields=["role", "parent"]):
 		counts[r.role] = counts.get(r.role, 0) + 1
 	return {
 		"roles": [_role_row(r, counts.get(r, 0)) for r in roles],
-		"campuses": frappe.get_all("TT Campus", pluck="name", order_by="name asc"),
-		"schools": _schools(),
+		"campuses": [c for c in frappe.get_all("TT Campus", pluck="name", order_by="name asc") if scope is None or c in scope],
+		"schools": [s for s in _schools() if scope is None or s.campus in scope],
 		"view_role": VIEW_ROLE,  # school-role holders keep it so they can sign in
+		# what this person may do here: give these roles; limit people to these campuses (None: any)
+		"grantable": roles if _is_system_manager() else [r for r in roles if r in GRANTABLE_BY_ADMINS],
+		"campus_scope": sorted(scope) if scope is not None else None,
+		"can_manage_roles": _is_system_manager(),
 	}
 
 
@@ -191,11 +222,12 @@ def _set_schools(role: str, user: str, schools: list[str]) -> list[str]:
 			)
 	for t in frappe.get_all("TT Role School", filters={"user": user, "role": role}, fields=["name", "school"]):
 		if t.school not in wanted:
-			frappe.delete_doc("TT Role School", t.name)
+			# system write: the calling endpoint has checked who may change this person's access
+			frappe.delete_doc("TT Role School", t.name, ignore_permissions=True)
 	have = set(frappe.get_all("TT Role School", filters={"user": user, "role": role}, pluck="school"))
 	for s in wanted:
 		if s not in have:
-			frappe.get_doc({"doctype": "TT Role School", "user": user, "role": role, "school": s}).insert()
+			frappe.get_doc({"doctype": "TT Role School", "user": user, "role": role, "school": s}).insert(ignore_permissions=True)
 	return wanted
 
 
@@ -233,11 +265,12 @@ def _set_campuses(user: str, campuses: list[str]) -> list[str]:
 			frappe.throw(_("Campus {0} not found.").format(c))
 	for p in frappe.get_all("User Permission", filters={"user": user, "allow": "TT Campus"}, fields=["name", "for_value"]):
 		if p.for_value not in wanted:
-			frappe.delete_doc("User Permission", p.name)
+			# system write: the calling endpoint has checked who may change this person's access
+			frappe.delete_doc("User Permission", p.name, ignore_permissions=True)
 	have = set(frappe.get_all("User Permission", filters={"user": user, "allow": "TT Campus"}, pluck="for_value"))
 	for c in wanted:
 		if c not in have:
-			frappe.get_doc({"doctype": "User Permission", "user": user, "allow": "TT Campus", "for_value": c, "apply_to_all_doctypes": 1}).insert()
+			frappe.get_doc({"doctype": "User Permission", "user": user, "allow": "TT Campus", "for_value": c, "apply_to_all_doctypes": 1}).insert(ignore_permissions=True)
 	removed = []
 	if wanted:
 		tags = frappe.get_all("TT Role School", filters={"user": user}, fields=["name", "school"])
@@ -245,7 +278,7 @@ def _set_campuses(user: str, campuses: list[str]) -> list[str]:
 		for t in tags:
 			if campus_of.get(t.school) not in wanted:
 				removed.append(_school_code(t.school))
-				frappe.delete_doc("TT Role School", t.name)
+				frappe.delete_doc("TT Role School", t.name, ignore_permissions=True)
 	return sorted(set(removed))
 
 
@@ -263,8 +296,9 @@ def set_user_campuses(user: str, campuses: list[str] | None = None) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_people() -> list[dict]:
-	"""Everyone holding a role managed here, with their campuses and, per role, their schools."""
-	_require_admin()
+	"""Everyone holding a role managed here, with their campuses and, per role, their schools. An Admin sees the people
+	on their campuses and can change those limited to them ("editable")."""
+	scope = _access_scope()
 	roles = _managed_roles()
 	held = frappe.get_all(
 		"Has Role", filters={"role": ("in", roles or [""]), "parenttype": "User", "parent": ("not in", ["Administrator", "Guest"])},
@@ -280,8 +314,12 @@ def get_people() -> list[dict]:
 	by_user: dict[str, list[str]] = {}
 	for h in held:
 		by_user.setdefault(h.parent, []).append(h.role)
+	def editable(user_campuses: list[str]) -> bool:
+		return scope is None or (bool(user_campuses) and set(user_campuses) <= scope)
+
 	return [
 		{
+			"editable": editable(campuses.get(u.name, [])),
 			"name": u.name, "email": u.email, "full_name": u.full_name, "enabled": u.enabled, "user_image": u.user_image,
 			"campuses": campuses.get(u.name, []),
 			"roles": [
@@ -290,6 +328,7 @@ def get_people() -> list[dict]:
 			],
 		}
 		for u in users
+		if scope is None or set(campuses.get(u.name, [])) & scope
 	]
 
 
@@ -320,7 +359,7 @@ def save_person_access(user: str, roles: list[dict] | None = None, campuses: lis
 	roles: [{"role": ..., "schools": [TT School names]}] for every role managed here that they should hold;
 	managed roles not listed are taken away. campuses: their campus limit (empty: every campus).
 	School-role holders keep Timetable Viewer so they can sign in. Returns their row as get_people shows it."""
-	_require_admin()
+	scope = _access_scope()
 	doc = _user(user)
 	user = doc.name
 	roles = frappe.parse_json(roles) if isinstance(roles, str) else list(roles or [])
@@ -346,23 +385,40 @@ def save_person_access(user: str, roles: list[dict] | None = None, campuses: lis
 					)
 				)
 			seen[school] = role
-	if set(wanted) & set(SCHOOL_ROLES):
-		wanted.setdefault(VIEW_ROLE, [])  # needed to sign in
+	if set(wanted) & {*SCHOOL_ROLES, ADMIN_ROLE, SUPER_ADMIN_ROLE}:
+		wanted.setdefault(VIEW_ROLE, [])  # needed to sign in and see the semester plans
 	held = set(frappe.get_roles(user)) & managed
+	if not _is_system_manager():
+		_check_admin_change(scope, user, held, set(wanted), campuses)
 	if (set(wanted) - held) and not doc.enabled:
 		frappe.throw(_("User {0} is disabled.").format(user))
 
 	_set_campuses(user, campuses)  # first, so school tags are checked against the new campuses
+	doc.flags.ignore_permissions = True  # system write: the calling endpoint has checked who may change this person's access
 	if add := [r for r in wanted if r not in held]:
 		doc.add_roles(*add)
 	if drop := [r for r in held if r not in wanted]:
 		doc.remove_roles(*drop)
 		for name in frappe.get_all("TT Role School", filters={"user": user, "role": ("in", drop)}, pluck="name"):
-			frappe.delete_doc("TT Role School", name)
+			frappe.delete_doc("TT Role School", name, ignore_permissions=True)
 	for role, schools in wanted.items():
 		if role in SCHOOL_ROLES:
 			_set_schools(role, user, schools)
 	return next((p for p in get_people() if p["name"] == user), {"name": user, "roles": [], "campuses": campuses})
+
+
+def _check_admin_change(scope: set[str] | None, user: str, held: set[str], wanted: set[str], campuses: list[str]):
+	"""What a Timetable Admin / Super Admin may change for one person."""
+	changed = held ^ wanted
+	if not_theirs := sorted(changed - GRANTABLE_BY_ADMINS):
+		frappe.throw(_("Only a System Manager can give or remove {0}.").format(", ".join(not_theirs)), frappe.PermissionError)
+	if scope is None:
+		return
+	current = set(_campus_map([user]).get(user, []))
+	if (held or current) and not (current and current <= scope):
+		frappe.throw(_("This person works on other campuses too; ask a System Manager or Super Admin."), frappe.PermissionError)
+	if not campuses or not set(campuses) <= scope:
+		frappe.throw(_("Choose the person's campuses from yours: {0}.").format(", ".join(sorted(scope))), frappe.PermissionError)
 
 
 def _user(user: str):
@@ -377,6 +433,7 @@ def _user(user: str):
 
 
 def _give(doc, role: str):
+	doc.flags.ignore_permissions = True  # system write: callers checked who may give this role
 	# school-role holders also get Viewer so they can sign in and view until school-level editing is on
 	doc.add_roles(*([role, VIEW_ROLE] if role in SCHOOL_ROLES else [role]))
 
@@ -407,7 +464,7 @@ def create_staff_user(
 	email: str, first_name: str, role: str | None = None, last_name: str | None = None, send_welcome_email: int = 1, campuses: list[str] | None = None,
 	schools: list[str] | None = None,
 ) -> str:
-	_require_admin()
+	scope = _access_scope()
 	email = (email or "").strip().lower()
 	if not frappe.utils.validate_email_address(email):
 		frappe.throw(_("Enter a valid email address."))
@@ -416,12 +473,18 @@ def create_staff_user(
 	if role:
 		_check_role(role)
 	schools = frappe.parse_json(schools) if isinstance(schools, str) else list(schools or [])
+	campuses = frappe.parse_json(campuses) if isinstance(campuses, str) else list(campuses or [])
+	if not _is_system_manager():
+		if role and role not in GRANTABLE_BY_ADMINS:
+			frappe.throw(_("Only a System Manager can give {0}.").format(role), frappe.PermissionError)
+		if scope is not None and (not campuses or not set(campuses) <= scope):
+			frappe.throw(_("Choose the person's campuses from yours: {0}.").format(", ".join(sorted(scope))), frappe.PermissionError)
 	if schools and role not in SCHOOL_ROLES:
 		frappe.throw(_("Schools can only be tagged to {0}.").format(", ".join(SCHOOL_ROLES)))
 	doc = frappe.get_doc({
 		"doctype": "User", "email": email, "first_name": (first_name or "").strip() or email, "last_name": (last_name or "").strip(),
 		"user_type": "System User", "send_welcome_email": 1 if frappe.utils.cint(send_welcome_email) else 0,
-	}).insert()  # fmt: skip
+	}).insert(ignore_permissions=True)  # fmt: skip  -- checked above: System Manager, or an admin within their campuses
 	if role:
 		_give(doc, role)
 	if campuses:
@@ -433,7 +496,7 @@ def create_staff_user(
 
 @frappe.whitelist(methods=["GET"])
 def search_users(query: str = "") -> list[dict]:
-	_require_admin()
+	_access_scope()
 	query = (query or "").strip()
 	like = ["like", f"%{query}%"]
 	or_filters = {"name": like, "email": like, "full_name": like} if query else None

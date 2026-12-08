@@ -12,14 +12,14 @@
         <p class="mt-0.5 text-sm text-ink-gray-5">{{ role.description || 'Custom role for this site. Tick what it can do below.' }}</p>
       </div>
       <div class="flex gap-2">
-        <Button v-if="!role.locked" label="Delete role" theme="red" variant="ghost" :disabled="holders.length > 0" :title="holders.length ? 'Take everyone off this role first' : 'Delete this role'" @click="emit('delete')" />
+        <Button v-if="!role.locked && canManageRoles" label="Delete role" theme="red" variant="ghost" :disabled="holders.length > 0" :title="holders.length ? 'Take everyone off this role first' : 'Delete this role'" @click="emit('delete')" />
         <Button variant="solid" icon-left="lucide-user-plus" label="Add people" @click="emit('add')" />
       </div>
     </div>
 
-    <TabButtons v-model="pane" :options="[{ label: 'Permissions', value: 'rights' }, { label: `People (${holders.length})`, value: 'people' }]" class="self-start" />
+    <TabButtons v-if="canManageRoles" v-model="pane" :options="[{ label: 'Permissions', value: 'rights' }, { label: `People (${holders.length})`, value: 'people' }]" class="self-start" />
 
-    <div v-if="pane === 'rights'" class="flex min-h-[520px] flex-col overflow-hidden rounded-xl border border-outline-gray-2 bg-surface-base md:h-[calc(100vh-330px)]">
+    <div v-if="pane === 'rights' && canManageRoles" class="flex min-h-[520px] flex-col overflow-hidden rounded-xl border border-outline-gray-2 bg-surface-base md:h-[calc(100vh-330px)]">
       <RolePermissions :key="role.role" :role="role.role" />
     </div>
 
@@ -59,6 +59,7 @@ const props = defineProps({
   role: { type: Object, required: true }, // get_roles row
   people: { type: Array, default: () => [] },
   schools: { type: Array, default: () => [] },
+  canManageRoles: { type: Boolean, default: false }, // permission grids: System Manager only
 })
 const emit = defineEmits(['add', 'person', 'delete'])
 

@@ -31,7 +31,7 @@
             </span>
           </div>
         </button>
-        <button v-if="g.kind === 'other'" type="button"
+        <button v-if="g.kind === 'other' && canCreate" type="button"
           class="flex min-h-[132px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-outline-gray-3 p-4 text-sm text-ink-gray-6 hover:bg-surface-gray-1"
           @click="emit('new')">
           <span class="lucide-plus size-5" aria-hidden="true" /> New custom role
@@ -48,6 +48,7 @@ import { Avatar, Tooltip } from 'frappe-ui'
 const props = defineProps({
   roles: { type: Array, default: () => [] }, // get_roles rows
   people: { type: Array, default: () => [] }, // get_people rows, for the avatars
+  canCreate: { type: Boolean, default: false }, // custom roles: System Manager only
 })
 const emit = defineEmits(['open', 'new'])
 
