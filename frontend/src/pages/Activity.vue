@@ -10,12 +10,19 @@
     <div class="flex flex-wrap items-center gap-3">
       <div class="tt-seg" role="group" aria-label="Show">
         <button type="button" :aria-pressed="tab === 'activity'" @click="tab = 'activity'">Activity</button>
+        <button type="button" :aria-pressed="tab === 'audit'" @click="tab = 'audit'">Audit log</button>
         <button type="button" :aria-pressed="tab === 'messages'" @click="tab = 'messages'">Messages{{ res.data ? ` (${res.data.messages.length})` : '' }}</button>
       </div>
       <TextInput v-if="tab === 'activity'" v-model="q" type="search" placeholder="Search activity" class="w-60" />
     </div>
 
-    <ErrorMessage v-if="res.error" :message="errorMessage(res.error)" />
+    <!-- every recorded change to the cycle's data: what changed (before -> after), when and by whom (APU workflow) -->
+    <template v-if="tab === 'audit'">
+      <ErrorMessage v-if="audit.error" :message="errorMessage(audit.error)" />
+      <DataTable v-else table-key="audit-log" row-key="id" :columns="AUDIT_COLUMNS" :rows="audit.data || []" :loading="audit.loading"
+        :search-keys="['record', 'kind', 'user_name', 'summary']" search-placeholder="Search record, person or change" />
+    </template>
+    <ErrorMessage v-else-if="res.error" :message="errorMessage(res.error)" />
     <template v-else-if="res.data">
       <template v-if="tab === 'activity'">
         <div v-if="kinds.length > 1" class="flex flex-wrap gap-1.5">
@@ -53,8 +60,9 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ErrorMessage, TextInput, createResource } from 'frappe-ui'
+import DataTable from '@/components/DataTable.vue'
 import PageHead from '@/components/PageHead.vue'
 import { usePlan } from '@/composables/usePlan'
 import { errorMessage } from '@/utils/api'
@@ -63,6 +71,21 @@ import { formatDateTime, timeAgo } from '@/utils/time'
 const plan = usePlan()
 const res = createResource({ url: 'timetable_app.api.activity.get_activity', method: 'GET', params: { plan: plan.name, limit: 300 }, auto: true, onError: () => {} })
 const tab = ref('activity')
+const auditRes = createResource({ url: 'timetable_app.api.activity.get_audit_log', method: 'GET', params: { plan: plan.name } })
+// loaded when the tab is first opened
+watch(tab, (t) => t === 'audit' && !auditRes.data && !auditRes.loading && auditRes.fetch())
+const audit = computed(() => {
+  const data = auditRes.data?.map((r) => ({ ...r, summary: r.changes.map((c) => `${c.field}: ${c.before || '(blank)'} → ${c.after || '(blank)'}`).join('; ') }))
+  return { data, loading: auditRes.loading, error: auditRes.error }
+})
+const AUDIT_COLUMNS = [
+  { key: 'at', label: 'When', width: 11, format: (r) => formatDateTime(r.at) },
+  { key: 'user_name', label: 'Who', width: 11 },
+  { key: 'kind', label: 'Type', width: 8 },
+  { key: 'record', label: 'Record', width: 12, class: 'font-medium text-ink-gray-9' },
+  { key: 'action', label: 'Action', width: 7 },
+  { key: 'summary', label: 'What changed (before → after)', width: 34 },
+]
 const q = ref('')
 const kind = ref(null)
 const limit = ref(50)

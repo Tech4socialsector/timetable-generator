@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import frappe
 from frappe import _
 from frappe.utils import cint, get_datetime
@@ -63,3 +65,59 @@ def get_activity(plan: str, limit: int = 200) -> dict:
 		limit_page_length=100,
 	)
 	return {"items": items, "messages": messages}
+
+
+# --------------------------------------------------------------------------- audit log (APU workflow: what changed,
+# when and by whom, across iterations). Frappe keeps a Version per edit (track_changes) and a Deleted Document per delete.
+
+AUDITED = {**RECORDS, "TT Plan": ("Semester plan", "plan_name")}
+SKIP_FIELDS = {"modified", "modified_by", "section_key", "readiness", "readiness_checked_on", "idx"}
+
+
+def _label(doctype: str, field: str) -> str:
+	return frappe.get_meta(doctype).get_label(field) or field
+
+
+@frappe.whitelist(methods=["GET"])
+def get_audit_log(plan: str, limit: int = 1000) -> list[dict]:
+	"""Every recorded change to the plan's data: records added, fields changed (before -> after), records deleted."""
+	check_plan(plan)
+	limit = max(50, min(cint(limit) or 1000, 5000))
+	rows: list[dict] = []
+	for dt, (kind, title_field) in AUDITED.items():
+		filters = {"name": plan} if dt == "TT Plan" else {"plan": plan}
+		records = frappe.get_all(dt, filters=filters, fields=["name", title_field, "creation", "owner"], limit_page_length=0)
+		titles = {r.name: r.get(title_field) or r.name for r in records}
+		if not titles:
+			continue
+		for r in records:  # Frappe keeps no Version for a new record: its creation says when and by whom
+			rows.append({"at": r.creation, "user": r.owner, "kind": kind, "record": titles[r.name], "action": "Added", "changes": []})
+		for v in frappe.get_all(
+			"Version", filters={"ref_doctype": dt, "docname": ("in", list(titles))},
+			fields=["docname", "data", "owner", "creation"], order_by="creation desc", limit_page_length=limit,
+		):  # fmt: skip
+			data = json.loads(v.data or "{}")
+			changes = [
+				{"field": _label(dt, f), "before": "" if old is None else str(old), "after": "" if new is None else str(new)}
+				for f, old, new in data.get("changed") or []
+				if f not in SKIP_FIELDS
+			]
+			if data.get("created_by") or not changes:
+				continue  # creation is listed from the record itself; nothing visible changed
+			rows.append({"at": v.creation, "user": v.owner, "kind": kind, "record": titles[v.docname], "action": "Changed", "changes": changes})
+	like = f'%"plan": {json.dumps(plan)}%'
+	for d in frappe.get_all(
+		"Deleted Document", filters={"deleted_doctype": ("in", list(RECORDS)), "data": ("like", like)},
+		fields=["deleted_doctype", "deleted_name", "data", "owner", "creation"], order_by="creation desc", limit_page_length=limit,
+	):  # fmt: skip
+		data = json.loads(d.data or "{}")
+		if data.get("plan") != plan:
+			continue
+		kind, title_field = RECORDS[d.deleted_doctype]
+		rows.append({"at": d.creation, "user": d.owner, "kind": kind, "record": data.get(title_field) or d.deleted_name, "action": "Deleted", "changes": []})
+	rows.sort(key=lambda r: get_datetime(r["at"]), reverse=True)
+	rows = rows[:limit]
+	names = dict(frappe.get_all("User", filters={"name": ("in", list({r["user"] for r in rows}) or [""])}, fields=["name", "full_name"], as_list=True))
+	for n, r in enumerate(rows):
+		r.update(id=n, at=str(r["at"]), user_name=names.get(r["user"]) or r["user"])
+	return rows

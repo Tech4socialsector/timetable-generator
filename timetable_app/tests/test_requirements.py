@@ -213,6 +213,25 @@ class PlanRulesAndRooms(unittest.TestCase):
 		roles.save_person_access(user, roles=[{"role": role, "schools": [self.school]}])
 		return user
 
+	def test_audit_log_records_what_when_who(self):
+		from timetable_app.api.activity import get_audit_log
+
+		def add(code):
+			return frappe.get_doc({"doctype": "TT Section", "plan": self.plan, "course_code": code, "course_name": "Old title", "theory_durations": "1"}).insert().name
+
+		keep, gone = add("C1"), add("C2")
+		doc = frappe.get_doc("TT Section", keep)
+		doc.course_name = "New title"
+		doc.save()
+		frappe.delete_doc("TT Section", gone)
+		log = get_audit_log(self.plan)
+		by = {(r["record"], r["action"]) for r in log}
+		self.assertTrue({("C1", "Added"), ("C1", "Changed"), ("C2", "Deleted")} <= by, by)
+		changed = next(r for r in log if r["record"] == "C1" and r["action"] == "Changed")
+		self.assertIn({"field": "Course Title", "before": "Old title", "after": "New title"}, changed["changes"])
+		self.assertEqual(changed["user"], "Administrator")
+		self.assertTrue(changed["at"])
+
 	def test_overlapping_plans_on_the_same_campus(self):
 		from timetable_app.api.scheduler import overlapping_plans
 

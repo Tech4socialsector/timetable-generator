@@ -87,7 +87,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-09 00:30:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Category",
@@ -158,5 +158,6 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "title_field": "category_name"
+ "title_field": "category_name",
+ "track_changes": 1
 }
