@@ -1,4 +1,4 @@
-"""APU "Timetabling App UI – Functional Workflow" requirements (one test class per area).
+"""APU "Timetabling App UI - Functional Workflow" requirements (one test class per area).
 
     cd <bench>/sites
     TT_TEST_SITE=timetable.local ../env/bin/python -m unittest timetable_app.tests.test_requirements
