@@ -291,6 +291,52 @@ class TimetableIntegration(unittest.TestCase):
 		entries = review.get_entries(v)["entries"]
 		self.assertEqual(len(entries), 4)
 
+	def test_generate_one_programme(self):
+		from timetable_app.api import review, scheduler
+
+		self._import()
+		self.assertEqual({p["program_id"]: p["sections"] for p in scheduler.list_programmes(self.plan)}, {"MA": 1, "UG": 1})
+		with mock.patch.object(frappe, "enqueue", side_effect=_run_now):
+			v = scheduler.generate(self.plan, label="MA only", time_limit=1, programme="ma")
+		doc = frappe.get_doc("TT Version", v)
+		self.assertEqual((doc.run_status, doc.programme, doc.keep_from), ("Completed", "MA", None), doc.error)
+		self.assertEqual({e["course_code"] for e in review.get_entries(v)["entries"]}, {"MA101"})
+		with self.assertRaises(frappe.ValidationError):  # a draft of one programme is not a term timetable
+			review.submit_version(v)
+
+	def test_regenerate_one_programme_keeps_the_others(self):
+		from timetable_app.api import review, scheduler
+
+		full = self._generate()
+		where = lambda v, code: sorted((e["day_index"], e["slot_index"], e["room_id"]) for e in review.get_entries(v)["entries"] if e["course_code"] == code)  # noqa: E731
+		with mock.patch.object(frappe, "enqueue", side_effect=_run_now):
+			v = scheduler.generate(self.plan, label="MA again", time_limit=1, programme="MA", keep_from=full)
+		doc = frappe.get_doc("TT Version", v)
+		self.assertEqual((doc.run_status, doc.entries_count, doc.hard_issues, doc.keep_from), ("Completed", 4, 0, full), doc.error)
+		self.assertEqual(where(v, "UG101"), where(full, "UG101"))
+		review.submit_version(v)  # complete timetable: can go for approval
+
+	def test_no_timetable_found_reports_why(self):
+		"""An infeasible run ends as Failed with a readable reason (it used to fail saving an empty objective)."""
+		from timetable_app.api import scheduler
+
+		self._import()
+		# both programmes share the only room and may start only in slot 1 of the week, in overlapping terms
+		frappe.db.set_value("TT Section", {"plan": self.plan}, {"theory_durations": "1", "allowed_slots": "1"})
+		with mock.patch.object(frappe, "enqueue", side_effect=_run_now):
+			v = scheduler.generate(self.plan, label="Impossible", time_limit=1)
+		doc = frappe.get_doc("TT Version", v)
+		self.assertEqual((doc.run_status, doc.solver_status), ("Failed", "INFEASIBLE"), doc.error)
+		self.assertTrue(doc.error.startswith("No timetable can satisfy all hard constraints"), doc.error)
+
+	def test_programme_scope_is_validated(self):
+		from timetable_app.api import scheduler
+
+		full = self._generate()
+		for kwargs in ({"keep_from": full}, {"programme": "NOPE"}):
+			with self.assertRaises(frappe.ValidationError):
+				scheduler.generate(self.plan, time_limit=1, **kwargs)
+
 	def test_move_detects_clashes(self):
 		from timetable_app.api import review
 

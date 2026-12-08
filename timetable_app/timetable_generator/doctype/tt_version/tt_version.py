@@ -19,3 +19,4 @@ class TTVersion(Document):
 			frappe.throw(_("An approved version cannot be deleted."))
 		frappe.db.delete("TT Entry", {"version": self.name})
 		frappe.db.set_value("TT Version", {"hint_from": self.name}, "hint_from", None, update_modified=False)
+		frappe.db.set_value("TT Version", {"keep_from": self.name}, "keep_from", None, update_modified=False)

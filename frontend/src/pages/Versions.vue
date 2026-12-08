@@ -22,7 +22,7 @@
           <tr v-for="v in list.data" :key="v.name" class="border-t border-outline-gray-1 hover:bg-surface-gray-1">
             <td class="px-3 py-2">
               <router-link :to="{ name: 'Review', params: { plan: plan.name, version: v.name } }" class="font-medium text-ink-gray-9 hover:underline">{{ v.version_label }}</router-link>
-              <div class="text-xs text-ink-gray-5">{{ v.source }}<span v-if="v.notes"> · {{ v.notes }}</span></div>
+              <div class="text-xs text-ink-gray-5">{{ v.source }}<span v-if="v.programme"> · {{ v.keep_from ? `${v.programme} re-generated` : `${v.programme} only` }}</span><span v-if="v.notes"> · {{ v.notes }}</span></div>
               <div v-if="v.review_comment" class="text-xs text-ink-amber-7">“{{ v.review_comment }}”</div>
             </td>
             <td class="px-3 py-2"><Badge :theme="RUN_THEME[v.run_status]" :label="v.run_status" /></td>
@@ -66,7 +66,7 @@ function menu(v) {
   const editable = ['Draft', 'Changes Requested'].includes(v.approval_status)
   const m = [{ label: 'Open', icon: 'lucide-table', onClick: () => router.push({ name: 'Review', params: { plan: plan.name, version: v.name } }) }]
   if (session.is_manager) {
-    if (done && editable) m.push({ label: 'Submit for approval', icon: 'lucide-send', onClick: () => actions.submit(v) })
+    if (done && editable && !(v.programme && !v.keep_from)) m.push({ label: 'Submit for approval', icon: 'lucide-send', onClick: () => actions.submit(v) })
     if (done && !finalised.value) m.push({ label: 'Create editable copy', icon: 'lucide-copy', onClick: () => actions.copy(v) })
     m.push({ label: 'Rename', icon: 'lucide-pencil', onClick: () => actions.rename(v) })
   }

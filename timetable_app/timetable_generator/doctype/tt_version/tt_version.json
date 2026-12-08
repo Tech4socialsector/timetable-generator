@@ -24,6 +24,8 @@
   "time_limit",
   "seed",
   "hint_from",
+  "programme",
+  "keep_from",
   "job_id",
   "started_at",
   "finished_at",
@@ -181,6 +183,22 @@
    "options": "TT Version"
   },
   {
+   "description": "Set when the run scheduled only this programme's sections.",
+   "fieldname": "programme",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "read_only": 1
+  },
+  {
+   "description": "Other programmes' sessions were held where they are in this version.",
+   "fieldname": "keep_from",
+   "fieldtype": "Link",
+   "label": "Other programmes kept from",
+   "options": "TT Version",
+   "read_only": 1
+  },
+  {
    "fieldname": "job_id",
    "fieldtype": "Data",
    "idx": 19,
@@ -328,7 +346,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-30 20:00:00.000000",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Version",

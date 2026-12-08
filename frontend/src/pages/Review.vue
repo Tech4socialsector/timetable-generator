@@ -22,7 +22,7 @@
     <div class="tt-ph">
       <div class="min-w-0">
         <h1>Review &amp; adjust</h1>
-        <p>{{ v.version_label }} · {{ v.source }}. {{ v.editable ? 'Drag a session to another slot, or click it to choose a slot and room.' : 'This version is read only.' }}</p>
+        <p>{{ v.version_label }} · {{ v.source }}<template v-if="v.programme"> · {{ v.keep_from ? `${v.programme} re-generated, other programmes kept` : `${v.programme} only (draft, cannot be submitted)` }}</template>. {{ v.editable ? 'Drag a session to another slot, or click it to choose a slot and room.' : 'This version is read only.' }}</p>
       </div>
     </div>
     <div class="tt-tiles">
@@ -301,7 +301,7 @@ const menu = computed(() => {
   const row = { ...x, name: x.name }
   const m = []
   const editable = ['Draft', 'Changes Requested'].includes(x.approval_status)
-  if (session.is_manager && editable) m.push({ label: 'Submit for approval', icon: 'lucide-send', onClick: () => actions.submit(row) })
+  if (session.is_manager && editable && !(x.programme && !x.keep_from)) m.push({ label: 'Submit for approval', icon: 'lucide-send', onClick: () => actions.submit(row) })
   if (session.is_approver && x.approval_status === 'Submitted') {
     m.push({ label: 'Approve', icon: 'lucide-badge-check', onClick: () => actions.approve(row) })
     m.push({ label: 'Request changes', icon: 'lucide-message-square-warning', onClick: () => actions.requestChanges(row) })

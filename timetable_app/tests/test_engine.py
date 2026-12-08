@@ -107,6 +107,51 @@ class TestSolve(unittest.TestCase):
 		res = self._solve(fix=True)
 		self.assertEqual(res.status, "INFEASIBLE")
 
+	def test_pin_sessions_holds_other_programmes(self):
+		sc = ScenarioBuilder(rows()).build().scenario
+		model, _ = runner.quiet(runner.build_model, sc)
+		spd = model.slots_per_day
+		# hold UG101's two sessions on Tue and Thu, slot 2, in R1; a session unknown to the model is reported back
+		fixed = {"UG101__Section_1_THEORY_0": (1 * spd + 2, "R1"), "UG101__Section_1_THEORY_1": (3 * spd + 2, "R1"), "GONE__Section_1_THEORY_0": (0, "")}
+		pinned, skipped = runner.pin_sessions(model, fixed)
+		self.assertEqual((pinned, skipped), (2, ["GONE__Section_1_THEORY_0"]))
+		res = runner.solve(model, time_limit=20, num_workers=2)
+		self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"))
+		ug = sorted((e["day_index"], e["slot_index"], e["room_id"]) for e in res.entries if e["section_key"] == "UG101__Section_1")
+		self.assertEqual(ug, [(1, 2, "R1"), (3, 2, "R1")])
+		self.assertEqual(len(res.entries), 4)
+
+	def test_solve_skips_presolve_probing_and_keeps_solver_log(self):
+		sc = ScenarioBuilder(rows()).build().scenario
+		model, _ = runner.quiet(runner.build_model, sc)
+		res = runner.solve(model, time_limit=20, num_workers=2)
+		self.assertIn(res.status, ("OPTIMAL", "FEASIBLE"))
+		self.assertIn("[solver log]", res.log)
+		self.assertIn("cp_model_probing_level: 0", res.log)  # parameters line of the CP-SAT log
+		self.assertIn("Starting search", res.log)
+		self.assertIn("CpSolverResponse summary", res.log)
+
+	def test_solver_log_excerpt_keeps_what_explains_the_time(self):
+		lines = [f"head {i}" for i in range(20)] + [
+			"  6.52e-02s  0.00e+00d  [DetectDominanceRelations] ",
+			"  2.86e+02s  1.00e+00d *[Probe] #probed=109'396",
+			"Starting search at 642.10s with 8 workers.",
+			*[f"#{i}     {650 + i}.00s best:{1000 - i}" for i in range(1, 31)],
+			"noise line",
+			"CpSolverResponse summary:",
+			"status: FEASIBLE",
+		]
+		out = runner._solver_log_excerpt(lines).splitlines()
+		self.assertIn("head 0", out)
+		self.assertIn("  2.86e+02s  1.00e+00d *[Probe] #probed=109'396", out)  # the slow presolve step
+		self.assertNotIn("  6.52e-02s  0.00e+00d  [DetectDominanceRelations] ", out)
+		self.assertIn("Starting search at 642.10s with 8 workers.", out)
+		self.assertIn("#1     651.00s best:999", out)  # first timetable found
+		self.assertIn("... 20 more timetables found ...", out)
+		self.assertNotIn("noise line", out)
+		self.assertEqual(out[-3:], ["CpSolverResponse summary:", "status: FEASIBLE", "[end of solver log]"])
+		self.assertEqual(runner._solver_log_excerpt([]), "")
+
 	def test_full_solve_and_checks(self):
 		sc = ScenarioBuilder(rows()).build().scenario
 		model, _ = runner.quiet(runner.build_model, sc)

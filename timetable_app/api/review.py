@@ -185,6 +185,9 @@ def submit_version(version: str, comment: str | None = None):
 	require_manager()
 	if v.run_status != "Completed" or v.approval_status not in EDITABLE:
 		frappe.throw(_("Only completed draft versions can be submitted."))
+	scope = frappe.db.get_value("TT Version", version, ["programme", "keep_from"], as_dict=True)
+	if scope.programme and not scope.keep_from:
+		frappe.throw(_("This version holds only programme {0}. Generate it again keeping the other programmes from a version to get a full timetable to submit.").format(scope.programme))
 	_set_status(version, "Submitted", comment, submitted_by=frappe.session.user, submitted_on=now_datetime(), notes=comment or None)
 	return "ok"
 
@@ -278,7 +281,7 @@ def list_versions(plan: str) -> list[dict]:
 		filters={"plan": plan},
 		fields=["name", "version_label", "source", "run_status", "approval_status", "solver_status", "objective", "wall_time",
 				"entries_count", "hard_issues", "soft_issues", "creation", "owner", "finished_at", "submitted_by", "reviewed_by",
-				"review_comment", "hint_from", "notes"],  # fmt: skip
+				"review_comment", "hint_from", "notes", "programme", "keep_from"],  # fmt: skip
 		order_by="creation desc",
 		limit_page_length=0,
 	)

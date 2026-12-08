@@ -25,7 +25,7 @@ from timetable_app.api.master_checks import validate_rows
 from timetable_app.engine import runner
 from timetable_app.engine.checks import check_entries
 from timetable_app.engine.preflight import run_preflight
-from timetable_app.engine.scenario_builder import ScenarioBuilder, split_list
+from timetable_app.engine.scenario_builder import ScenarioBuilder, section_key, split_list
 from timetable_app.timetable_generator.utils import plan_week
 
 PROGRESS_EVENT = "tt_progress"
@@ -53,8 +53,47 @@ def _cancel_key(version: str) -> str:
 # --------------------------------------------------------------------------- readiness
 
 
-def _build(plan: str):
-	return ScenarioBuilder(plan_rows(plan), lunch_slots=lunch_slots(plan), week=plan_week(plan)).build()
+def _build(plan: str, programme: str | None = None):
+	"""Build the scenario; with `programme`, only the sections that programme takes part in."""
+	rows = plan_rows(plan)
+	if programme:
+		rows["Sections"] = [r for r in rows["Sections"] if _in_programme(r, programme)]
+	return ScenarioBuilder(rows, lunch_slots=lunch_slots(plan), week=plan_week(plan)).build()
+
+
+def _in_programme(row: dict, programme: str) -> bool:
+	return programme.upper() in split_list(row.get("program_ids") or "", upper=True)
+
+
+def _programme_section_keys(plan: str, programme: str) -> set[str]:
+	keys = set()
+	for r in plan_rows(plan)["Sections"]:
+		if r.get("course_code") and _in_programme(r, programme):
+			try:
+				keys.add(section_key(r["course_code"], r.get("section_number") or "1"))
+			except ValueError:
+				continue
+	return keys
+
+
+def _check_programme(plan: str, programme: str | None, keep_from: str | None) -> str | None:
+	"""Validate the optional programme scope of a run; returns the programme id in upper case."""
+	programme = (programme or "").strip().upper() or None
+	if keep_from and not programme:
+		frappe.throw(_("Choose a programme to keep the other programmes from a version."))
+	if not programme:
+		return None
+	if not frappe.db.exists("TT Programme", {"plan": plan, "program_id": programme}):
+		frappe.throw(_("Programme {0} is not part of this term.").format(programme))
+	if not _programme_section_keys(plan, programme):
+		frappe.throw(_("Programme {0} has no courses in this term.").format(programme))
+	if keep_from:
+		kv = check_version(keep_from)
+		if kv.plan != plan:
+			frappe.throw(_("The version to keep other programmes from belongs to another term."))
+		if kv.run_status != "Completed":
+			frappe.throw(_("Keep other programmes from a completed version."))
+	return programme
 
 
 @frappe.whitelist(methods=["POST"])  # stores the readiness result on the plan
@@ -106,8 +145,32 @@ def check_readiness(plan: str) -> dict:
 # --------------------------------------------------------------------------- generate
 
 
+@frappe.whitelist(methods=["GET"])
+def list_programmes(plan: str) -> list[dict]:
+	"""The term's programmes with how many sections each takes part in (Generate: one programme)."""
+	check_plan(plan)
+	counts: dict[str, int] = {}
+	for r in plan_rows(plan)["Sections"]:
+		for pid in set(split_list(r.get("program_ids") or "", upper=True)):
+			counts[pid] = counts.get(pid, 0) + 1
+	rows = frappe.get_list("TT Programme", filters={"plan": plan}, fields=["program_id", "program_name"], order_by="program_id asc", limit_page_length=0)
+	return [{**r, "sections": counts.get((r.program_id or "").upper(), 0)} for r in rows]
+
+
 @frappe.whitelist(methods=["POST"])
-def generate(plan: str, label: str | None = None, time_limit: int | None = None, hint_from: str | None = None, seed: int | None = None, notes: str | None = None) -> str:
+def generate(
+	plan: str,
+	label: str | None = None,
+	time_limit: int | None = None,
+	hint_from: str | None = None,
+	seed: int | None = None,
+	notes: str | None = None,
+	programme: str | None = None,
+	keep_from: str | None = None,
+) -> str:
+	"""Queue a solver run. With `programme`, only that programme's sections are scheduled:
+	alone (a programme draft), or with `keep_from`, holding every other programme's sessions
+	where they are in that version (a complete timetable)."""
 	check_plan(plan, "write")
 	require_manager()
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):
@@ -116,7 +179,8 @@ def generate(plan: str, label: str | None = None, time_limit: int | None = None,
 	if p.status == "Finalised":
 		frappe.throw(_("This term is finalised. Reopen it to generate new versions."))
 
-	result = _build(plan)
+	programme = _check_programme(plan, programme, keep_from)
+	result = _build(plan, None if keep_from else programme)
 	if not result.ok:
 		first = "; ".join(i.message for i in result.errors[:3])
 		frappe.throw(_("Fix the data problems first ({0} errors): {1}").format(len(result.errors), first))
@@ -143,6 +207,8 @@ def generate(plan: str, label: str | None = None, time_limit: int | None = None,
 			"time_limit": minutes * 60,
 			"seed": cint(seed) or None,
 			"hint_from": hint_from or None,
+			"programme": programme,
+			"keep_from": keep_from or None,
 			"weights": json.dumps({**weights, "preferences_off": sorted(off), "cross_term_overlap": cint(p.cross_term_overlap), "num_workers": cint(p.num_workers) or 8}),
 			"notes": notes,
 			"progress": json.dumps({"stage": "queued"}),
@@ -184,7 +250,7 @@ def run_version(version: str):
 	_progress(version, {"stage": "building", "message": "Reading plan data"})
 	try:
 		cfg = loads(v.weights, {}) or {}
-		result = _build(v.plan)
+		result = _build(v.plan, None if v.keep_from else v.programme)
 		if not result.ok:
 			raise frappe.ValidationError("; ".join(i.message for i in result.errors[:5]))
 		sc = result.scenario
@@ -195,6 +261,14 @@ def run_version(version: str):
 		model, build_log = runner.quiet(runner.build_model, result.scenario, weights, bool(cfg.get("cross_term_overlap", 1)), result.section_reqs, plan_week(v.plan))
 		proto = model.model.Proto()
 		info["model"] = {"variables": len(proto.variables), "constraints": len(proto.constraints), "penalties": len(model.penalties)}
+
+		if v.programme:
+			info["programme"] = v.programme
+		if v.keep_from:
+			pinned, moved = _pin_other_programmes(model, v)
+			info.update(kept=pinned, kept_moved=len(moved))
+			if moved:
+				build_log += f"\n[{len(moved)} sessions of other programmes could not be kept where they were and may move: {', '.join(moved[:50])}]"
 
 		hint = loads(frappe.db.get_value("TT Version", v.hint_from, "hint"), None) if v.hint_from else None
 		loaded, skipped = runner.apply_hint(model, hint)
@@ -229,7 +303,8 @@ def run_version(version: str):
 		error = None
 		if not res.entries:
 			error = {
-				"INFEASIBLE": "No timetable can satisfy all hard constraints. Review the readiness report.",
+				"INFEASIBLE": "No timetable can satisfy all hard constraints. Review the readiness report."
+				+ (" The kept timetable of the other programmes may itself have clashes, or leave no room for this programme." if v.keep_from else ""),
 				"MODEL_INVALID": "The scheduling model is invalid.",
 				"CANCELLED": "Cancelled.",
 			}.get(res.status, "No timetable was found within the time limit. Try a longer time limit or start from an earlier version.")
@@ -240,8 +315,9 @@ def run_version(version: str):
 			version,
 			{
 				"solver_status": res.status,
-				"objective": res.objective,
-				"best_bound": res.best_bound,
+				# Float columns are NOT NULL: a run without a timetable has no objective or bound
+				"objective": res.objective or 0,
+				"best_bound": res.best_bound or 0,
 				"solutions_found": res.solutions_found,
 				"wall_time": res.wall_time,
 				"seed": res.seed,
@@ -260,6 +336,26 @@ def run_version(version: str):
 		_finish(frappe.get_doc("TT Version", version), "Failed", error=f"{e}\n\n{traceback.format_exc()}"[-20000:])
 	finally:
 		frappe.cache.delete_value(_cancel_key(version))
+
+
+def _pin_other_programmes(model, v) -> tuple[int, list[str]]:
+	"""Hold every session outside the run's programme where it is in the `keep_from` version."""
+	mine = _programme_section_keys(v.plan, v.programme)
+	spd = model.slots_per_day
+	fixed = {
+		e.session_key: (cint(e.day_index) * spd + cint(e.slot_index), e.room_id or "")
+		for e in frappe.get_all(
+			"TT Entry",
+			filters={"version": v.keep_from},
+			fields=["session_key", "section_key", "day_index", "slot_index", "room_id"],
+			limit_page_length=0,
+		)
+		if e.section_key not in mine
+	}
+	pinned, moved = runner.pin_sessions(model, fixed)
+	# sessions of other programmes the kept version has no entry for (e.g. added since) are scheduled freely too
+	missing = [k for k, d in model.session_vars.items() if d["section"].id not in mine and k not in fixed]
+	return pinned, moved + missing
 
 
 def _ensure_db():

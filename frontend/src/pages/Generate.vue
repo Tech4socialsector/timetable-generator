@@ -78,6 +78,13 @@
         <Select v-model="form.hint_from" class="w-full" label="Start from" description="Re-using a previous timetable makes the solver much faster."
           :options="[{ label: 'Scratch', value: '' }, ...completed.map((v) => ({ label: v.version_label, value: v.name }))]" />
       </div>
+      <div class="mt-4 grid gap-4 sm:grid-cols-3">
+        <Select v-model="form.programme" class="w-full" label="Programme" description="Schedule only the courses of one programme."
+          :options="[{ label: 'All programmes', value: '' }, ...programmeOptions]" />
+        <Select v-if="form.programme" v-model="form.keep_from" class="w-full sm:col-span-2" label="Other programmes"
+          description="Keep them where they are in a version to get a full, clash-free timetable; or leave them out for a draft of this programme only."
+          :options="[{ label: 'Leave out (this programme only)', value: '' }, ...completed.map((v) => ({ label: `Keep from ${v.version_label}`, value: v.name }))]" />
+      </div>
       <TextInput v-model="form.notes" class="mt-4" label="Notes (optional)" placeholder="What changed in this run?" />
       <div class="mt-4 flex items-center gap-3">
         <Button variant="solid" icon-left="lucide-play" label="Generate" :loading="starting"
@@ -113,7 +120,12 @@ const readiness = ref(null)
 const versions = createResource({ url: 'timetable_app.api.review.list_versions', params: { plan: plan.name }, auto: true, onError: () => {} })
 const completed = computed(() => (versions.data || []).filter((v) => v.run_status === 'Completed'))
 const finalised = computed(() => plan.overview.data?.plan?.status === 'Finalised')
-const form = reactive({ label: '', time_limit: null, hint_from: '', notes: '' })
+const form = reactive({ label: '', time_limit: null, hint_from: '', notes: '', programme: '', keep_from: '' })
+const programmes = createResource({ url: 'timetable_app.api.scheduler.list_programmes', method: 'GET', params: { plan: plan.name }, auto: true, onError: () => {} })
+const programmeOptions = computed(() =>
+  (programmes.data || []).filter((p) => p.sections).map((p) => ({ label: `${p.program_id} · ${p.program_name} (${p.sections} sections)`, value: p.program_id })),
+)
+watch(() => form.programme, (p) => { if (!p) form.keep_from = '' })
 watch(() => plan.overview.data?.plan?.time_limit, (t) => form.time_limit ??= t, { immediate: true })
 
 // last saved readiness result
@@ -211,7 +223,7 @@ async function runCheck() {
 async function generate() {
   starting.value = true
   try {
-    const v = await api('timetable_app.api.scheduler.generate', { plan: plan.name, label: form.label || null, time_limit: form.time_limit || null, hint_from: form.hint_from || null, notes: form.notes || null })
+    const v = await api('timetable_app.api.scheduler.generate', { plan: plan.name, label: form.label || null, time_limit: form.time_limit || null, hint_from: form.hint_from || null, notes: form.notes || null, programme: form.programme || null, keep_from: (form.programme && form.keep_from) || null })
     queuedSince.value = Date.now()
     runningVersion.value = v
     versions.reload()

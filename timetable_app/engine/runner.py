@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import io
 import itertools
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -154,6 +155,27 @@ def apply_hint(s: TimetableSolver, hint: dict[str, int] | None) -> tuple[int, in
 	return loaded, skipped
 
 
+def pin_sessions(s: TimetableSolver, fixed: dict[str, tuple[int, str]]) -> tuple[int, list[str]]:
+	"""Hold sessions at a given start (and room) as hard constraints.
+
+	`fixed` maps session_key -> (start slot in the week, room_id or ""). Used when one
+	programme is re-generated and the other programmes keep their timetable.
+	Returns (pinned, keys that could not be held because the data changed).
+	"""
+	pinned, skipped = 0, []
+	for suffix, (start, room_id) in fixed.items():
+		data = s.session_vars.get(suffix)
+		if data is None or start not in data["allowed_starts_list"]:
+			skipped.append(suffix)
+			continue
+		s.model.Add(data["start"] == int(start))
+		pres = data["presence_map"].get(room_id or "NO_ROOM")
+		if pres is not None:
+			s.model.Add(pres == 1)
+		pinned += 1
+	return pinned, skipped
+
+
 class _Tracker(cp_model.CpSolverSolutionCallback):
 	"""Runs inside CP-SAT threads: only records plain Python values (no Frappe calls here)."""
 
@@ -196,6 +218,14 @@ def solve(
 	cp.parameters.max_time_in_seconds = float(time_limit)
 	cp.parameters.num_workers = int(num_workers)
 	cp.parameters.exploit_best_solution = True
+	# Presolve probing ran single-threaded for 10+ minutes on a full campus term (796 sessions) before
+	# the search began; without it presolve takes ~12 s, and a small term solves 2-3x faster to the same optimum.
+	cp.parameters.cp_model_probing_level = 0
+	# the solver's own log goes in the run log, so a slow or failed run can be explained
+	cp.parameters.log_search_progress = True
+	cp.parameters.log_to_stdout = False
+	solver_log: list[str] = []
+	cp.log_callback = solver_log.append
 	seed = int(seed) if seed is not None else int(time.time()) % 2**31
 	cp.parameters.random_seed = seed
 	if s.penalties:
@@ -256,7 +286,44 @@ def solve(
 				except Exception as e:
 					print(f"[report {fn.__name__} failed: {e}]")
 		result.log = buf.getvalue()
+	result.log = (result.log or "") + _solver_log_excerpt(solver_log)  # last, so the run log's tail keeps it
 	return result
+
+
+def _solver_log_excerpt(lines: list[str], max_solutions: int = 10) -> str:
+	"""The CP-SAT log lines that explain where the time went: parameters and model size, presolve
+	steps that took a second or more, when the search started, the timetables found and the summary."""
+	if not lines:
+		return ""
+	keep, solutions, summary = list(lines[:20]), [], []
+	for i, line in enumerate(lines[20:], 20):
+		if line.startswith("CpSolverResponse summary"):
+			summary = lines[i:]
+			break
+		if _SOLUTION_LINE.match(line):
+			solutions.append(line)
+		elif _KEY_LINE.match(line) or _slow_presolve_step(line):
+			keep.append(line)
+	if len(solutions) > max_solutions:
+		half = max_solutions // 2
+		solutions = [*solutions[:half], f"... {len(solutions) - 2 * half} more timetables found ...", *solutions[-half:]]
+	keep += solutions + summary
+	return "[solver log]\n" + "\n".join(keep) + "\n[end of solver log]\n"
+
+
+_SOLUTION_LINE = re.compile(r"^#\d+\s")
+_KEY_LINE = re.compile(r"^(Starting presolve|Presolved optimization model|Starting search|#Model|#Done|#Variables)")
+
+
+def _slow_presolve_step(line: str, seconds: float = 1.0) -> bool:
+	"""'  2.86e+02s  1.00e+00d *[Probe] ...' -> True when the step took `seconds` or more."""
+	head = line.strip().split(" ", 1)[0]
+	if not head.endswith("s") or "[" not in line:
+		return False
+	try:
+		return float(head[:-1]) >= seconds
+	except ValueError:
+		return False
 
 
 def split_suffix(suffix: str) -> tuple[str, str, int]:

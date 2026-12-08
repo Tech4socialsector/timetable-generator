@@ -143,7 +143,9 @@ Notes:
    - [ ] The switched-off row shows **Off** and its slider is locked.
 2. **Check & generate → Check readiness**.
    - [ ] Problems are listed; pending changes (if any) show as a warning.
-3. Fix blocking errors, then **Generate** with a realistic time limit (30–90 minutes for the full term).
+3. Fix blocking errors, then **Generate** with a realistic time limit (20–30 minutes for the full term) and
+   **Start from** the imported workbook timetable or the last good version — from scratch a full term may
+   find nothing ([why](../generate/full-term-walkthrough.md#why-generation-was-slow)).
    - [ ] Progress updates live while it runs (stage and best result so far).
    - [ ] Write down: time taken ______, hard issues ______, preference misses ______.
 4. Open the new version.
