@@ -29,7 +29,7 @@
       <p v-if="p.frozen" class="tt-issue soft"><span class="lucide-snowflake mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>Frozen<template v-if="p.frozen_by_name"> by {{ p.frozen_by_name }}, {{ formatDateTime(p.frozen_on) }}</template>. The cycle's data can't be changed until it is unfrozen.</span></p>
       <p v-else-if="!p.require_verification" class="tt-notice"><span class="ic lucide-info size-4 shrink-0" aria-hidden="true" />
-        <span>Verification is off, so changes are not logged here. The programme office turns it on after the initial bulk upload.</span></p>
+        <span>Verification of edits is off: only uploaded Course_Plan rows are listed here, for the other office of their school to verify. The programme office turns verification of edits on after the initial bulk upload.</span></p>
 
       <div v-if="status === 'Pending' && verifiable.length" class="flex flex-wrap items-center gap-3">
         <button type="button" class="tt-btn sm primary" :disabled="busy || !selected.size" @click="verify([...selected])">

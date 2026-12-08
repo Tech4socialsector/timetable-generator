@@ -141,7 +141,7 @@ async function move() {
       return
     }
     toast.success(r.issues.length ? `Moved with ${r.issues.length} clash(es)` : 'Session moved')
-    emit('moved')
+    emit('moved', r)
     open.value = false
   } catch (e) {
     error.value = errorMessage(e)

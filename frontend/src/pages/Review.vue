@@ -22,7 +22,7 @@
     <div class="tt-ph">
       <div class="min-w-0">
         <h1>Review &amp; adjust</h1>
-        <p>{{ v.version_label }} · {{ v.source }}<template v-if="v.programme"> · {{ v.keep_from ? `${v.programme} re-generated, other programmes kept` : `${v.programme} only (draft, cannot be submitted)` }}</template>. {{ v.editable ? 'Drag a session to another slot, or click it to choose a slot and room.' : 'This version is read only.' }}</p>
+        <p>{{ v.version_label }} · {{ v.source }}<template v-if="v.programme"> · {{ v.keep_from ? `${v.programme} re-generated, other programmes kept` : `${v.programme} only (draft, cannot be submitted)` }}</template>. {{ v.editable ? 'Drag a session to another slot, or click it to choose a slot and room.' : 'This version is read only.' }}<template v-if="v.editable && v.source !== 'Manual edit'"> Your first move saves a new version, “Manual edit of {{ v.version_label }}”, and keeps this one as generated.</template></p>
       </div>
     </div>
     <div class="tt-tiles">
@@ -129,7 +129,7 @@
   </Dialog>
 
   <EntryDialog v-model:open="entryOpen" :entry="selected" :slots="v?.slots || []" :week="v?.week" :faculty="data?.faculty || {}" :rooms="data?.rooms || []"
-    :issues="selected ? byEntry[selected.name] || [] : []" :editable="!!v?.editable" @moved="reloadAll" />
+    :issues="selected ? byEntry[selected.name] || [] : []" :editable="!!v?.editable" @moved="afterMove" />
 </template>
 
 <script setup>
@@ -250,10 +250,10 @@ function clashChoose() {
 async function clashForce() {
   clash.busy = true
   try {
-    await api('timetable_app.api.review.move_entry', { entry: clash.entry.name, day_index: clash.day_index, slot_index: clash.slot_index, force: 1 }, { silent: true })
-    toast.success('Moved with clashes')
+    const r = await api('timetable_app.api.review.move_entry', { entry: clash.entry.name, day_index: clash.day_index, slot_index: clash.slot_index, force: 1 }, { silent: true })
+    if (!r.new_version) toast.success('Moved with clashes')
     clash.open = false
-    reloadAll()
+    afterMove(r)
   } catch (e) {
     toast.error(errorMessage(e))
   } finally {
@@ -266,8 +266,8 @@ async function onDrop({ entry, day_index, slot_index }) {
   try {
     const r = await call('timetable_app.api.review.move_entry', { entry: entry.name, day_index, slot_index })
     if (r.saved) {
-      toast.success('Session moved')
-      return reloadAll()
+      if (!r.new_version) toast.success('Session moved')
+      return afterMove(r)
     }
     Object.assign(clash, {
       open: true, busy: false, issues: r.issues, entry, day_index, slot_index,
@@ -276,6 +276,15 @@ async function onDrop({ entry, day_index, slot_index }) {
   } catch (e) {
     toast.error(e.messages?.[0] || e.message)
   }
+}
+
+// the first manual move on a generated version goes into a new "Manual edit of ..." version: open it
+function afterMove(r) {
+  if (r?.new_version) {
+    toast.success('Saved as a new version, "Manual edit of …"; the generated timetable is unchanged')
+    return router.push({ name: 'Review', params: { plan: plan.name, version: r.version }, query: route.query })
+  }
+  reloadAll()
 }
 
 function reloadAll() {

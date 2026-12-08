@@ -103,8 +103,14 @@ def _skip(doc) -> bool:
 		or frappe.flags.in_install
 		or frappe.flags.in_migrate
 		or not doc.get("plan")
-		or not _plan_flags(doc.plan).get("require_verification")
+		or not (_plan_flags(doc.plan).get("require_verification") or _upload_row(doc))
 	)
+
+
+def _upload_row(doc) -> bool:
+	"""A Course_Plan row written by an upload: verified by the other office of its school even before verification is
+	switched on (APU workflow: rows of the initial bulk upload by the PO must be verified by the school's PC)."""
+	return doc.doctype == "TT Section" and bool(getattr(frappe.local, "tt_upload_logging", False))
 
 
 def on_update(doc, method=None):

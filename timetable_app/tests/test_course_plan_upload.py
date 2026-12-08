@@ -74,6 +74,26 @@ class CoursePlanUpload(unittest.TestCase):
 		self.assertEqual(codes, {"scheduling_type_missing"})  # the PO must set it before generating
 		self.assertEqual(self._upload(_book([_sec("C2", category="NEWCAT")]))["counts"].get("Categories added from courses"), None)
 
+	def test_first_upload_rows_are_verified_by_the_pc(self):
+		from timetable_app.api import changes, roles
+
+		za = frappe.db.get_value("TT School", {"campus": self.campus, "school_code": "ZA"})
+		people = {}
+		for role in ("PO_RW", "PC_RW"):
+			email = f"{role.lower()}-{self.h.lower()}@example.com"
+			people[role] = frappe.get_doc({"doctype": "User", "email": email, "first_name": role, "send_welcome_email": 0}).insert().name
+			roles.save_person_access(people[role], roles=[{"role": role, "schools": [za]}])
+		self.assertFalse(frappe.db.get_value("TT Plan", self.plan, "require_verification"))  # verification not on yet
+		frappe.set_user(people["PO_RW"])
+		self._upload(_book([_sec("C1"), _sec("C2")]))
+		pending = frappe.get_all("TT Change", filters={"plan": self.plan, "status": "Pending"}, fields=["name", "action", "maker_group", "schools"])
+		self.assertEqual(sorted((c.action, c.maker_group, c.schools) for c in pending), [("Added", "PO", "ZA")] * 2)
+		self.assertFalse(any(c["can_check"] for c in changes.get_changes(self.plan)["changes"]))  # not their own rows
+		frappe.set_user(people["PC_RW"])
+		self.assertEqual(changes.verify([c.name for c in pending]), 2)  # the school's PC verifies them together
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.exists("TT Change", {"plan": self.plan, "status": "Pending"}))
+
 	def test_si_no_is_kept_and_never_changes(self):
 		def book(rows):
 			cols = INPUT_SHEETS["Sections"]

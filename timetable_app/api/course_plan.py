@@ -245,6 +245,34 @@ def import_upload(plan: str, file_url: str) -> dict:
 	skipped: list[str] = []
 	frappe.local.tt_auto_faculty = []
 	frappe.local.tt_masters = {}  # Master Data loaded once for every row's checks
+	frappe.local.tt_upload_logging = True  # uploaded Course_Plan rows go to the other office for verification
+	try:
+		_import_items(plan, rows, counts, skipped)
+	finally:
+		frappe.local.tt_upload_logging = False
+		frappe.local.tt_masters = None
+	if added := ensure_categories(plan):
+		counts["Categories added from courses"] = added
+	auto = getattr(frappe.local, "tt_auto_faculty", None) or []
+	frappe.local.tt_auto_faculty = []
+	if auto:
+		counts["Faculty added from courses"] = len(set(auto))
+	filled = fill_from_master(plan)
+	counts.update({k: v for k, v in filled.items() if isinstance(v, int) and v})
+	frappe.db.set_value(
+		"TT Plan", plan, {"readiness": None, "readiness_checked_on": None}, update_modified=True
+	)
+	return {
+		"counts": dict(counts),
+		"skipped": skipped,
+		"notes": filled.get("notes", []),
+		"faculty_added": sorted(set(auto)),
+		"faculty_to_check": faculty_to_check(plan),
+	}
+
+
+def _import_items(plan: str, rows: dict, counts: Counter, skipped: list[str]) -> None:
+	"""Write the upload's rows one by one; a row that fails is skipped with its reason, the rest go in."""
 	doctype = {"Categories": "TT Category", "Course_Plan": "TT Section"}
 	for item in _plan_items(plan, rows):
 		where = f"{item['sheet']} row {item['row']} ({item['key']})"
@@ -269,25 +297,6 @@ def import_upload(plan: str, file_url: str) -> dict:
 			frappe.db.rollback(save_point="tt_course_plan_row")
 			frappe.clear_last_message()
 			skipped.append(f"{where}: {frappe.utils.strip_html(str(e))}")
-	frappe.local.tt_masters = None
-	if added := ensure_categories(plan):
-		counts["Categories added from courses"] = added
-	auto = getattr(frappe.local, "tt_auto_faculty", None) or []
-	frappe.local.tt_auto_faculty = []
-	if auto:
-		counts["Faculty added from courses"] = len(set(auto))
-	filled = fill_from_master(plan)
-	counts.update({k: v for k, v in filled.items() if isinstance(v, int) and v})
-	frappe.db.set_value(
-		"TT Plan", plan, {"readiness": None, "readiness_checked_on": None}, update_modified=True
-	)
-	return {
-		"counts": dict(counts),
-		"skipped": skipped,
-		"notes": filled.get("notes", []),
-		"faculty_added": sorted(set(auto)),
-		"faculty_to_check": faculty_to_check(plan),
-	}
 
 
 def ensure_categories(plan: str) -> int:

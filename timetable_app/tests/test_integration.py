@@ -350,7 +350,51 @@ class TimetableIntegration(unittest.TestCase):
 		opt = next(o for o in review.move_options(a["name"])["options"] if not o["issues"] and o["free_rooms"] and not o["current"])
 		r = review.move_entry(a["name"], opt["day_index"], opt["slot_index"], opt["free_rooms"][0])
 		self.assertTrue(r["saved"])
-		self.assertEqual(frappe.db.get_value("TT Entry", a["name"], "is_manual"), 1)
+		# the generated version is kept as it was; the move went into a new "Manual edit of ..." version
+		self.assertTrue(r["new_version"])
+		self.assertEqual(frappe.db.get_value("TT Entry", a["name"], "is_manual"), 0)
+		manual = frappe.db.get_value("TT Version", r["version"], ["source", "version_label", "approval_status"], as_dict=True)
+		self.assertEqual((manual.source, manual.approval_status), ("Manual edit", "Draft"))
+		self.assertTrue(manual.version_label.startswith("Manual edit of"))
+		moved = frappe.db.get_value("TT Entry", {"version": r["version"], "session_key": a["session_key"]}, ["name", "is_manual", "day_index", "slot_index"], as_dict=True)
+		self.assertEqual((moved.is_manual, moved.day_index, moved.slot_index), (1, opt["day_index"], opt["slot_index"]))
+		self.assertEqual(frappe.db.count("TT Entry", {"version": r["version"]}), frappe.db.count("TT Entry", {"version": v}))
+		# further moves on the manual version stay in it
+		again = next(o for o in review.move_options(moved.name)["options"] if not o["issues"] and o["free_rooms"] and not o["current"])
+		r2 = review.move_entry(moved.name, again["day_index"], again["slot_index"], again["free_rooms"][0])
+		self.assertEqual((r2["saved"], r2["new_version"], r2["version"]), (True, False, r["version"]))
+
+	def test_school_editors_move_their_own_school_only(self):
+		from timetable_app.api import review, roles
+
+		v = self._generate()
+		entries = review.get_entries(v)["entries"]
+		mine, other = entries[0], next(e for e in entries if e["section_key"] != entries[0]["section_key"])
+		school = frappe.get_doc({"doctype": "TT School", "campus": "Test", "school_code": "ZS", "school_name": "ZS"}).insert().name
+		frappe.db.set_value("TT Section", {"plan": self.plan, "section_key": mine["section_key"]}, "school", "ZS")
+		frappe.db.set_value("TT Section", {"plan": self.plan, "section_key": other["section_key"]}, "school", "ZO")
+
+		def person(key, access):
+			user = frappe.get_doc({"doctype": "User", "email": f"{key}-{frappe.generate_hash(length=5)}@example.com", "first_name": key, "send_welcome_email": 0}).insert().name
+			roles.save_person_access(user, roles=access)
+			return user
+
+		pc = person("pc", [{"role": "PC_RW", "schools": [school]}])
+		viewer = person("viewer", [{"role": "Timetable Viewer"}])
+		try:
+			frappe.set_user(pc)
+			self.assertTrue(review.get_version(v)["editable"])
+			opt = next(o for o in review.move_options(mine["name"])["options"] if not o["issues"] and o["free_rooms"] and not o["current"])
+			r = review.move_entry(mine["name"], opt["day_index"], opt["slot_index"], opt["free_rooms"][0])
+			self.assertTrue(r["saved"] and r["new_version"])
+			with self.assertRaises(frappe.PermissionError):
+				review.move_entry(other["name"], opt["day_index"], opt["slot_index"])
+			frappe.set_user(viewer)
+			self.assertFalse(review.get_version(v)["editable"])
+			with self.assertRaises(frappe.PermissionError):
+				review.move_entry(mine["name"], opt["day_index"], opt["slot_index"])
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_reports_build(self):
 		from timetable_app.api import reports
