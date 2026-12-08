@@ -54,16 +54,17 @@ const list = useRecords('TT Section', F, 'course_code asc, section_number asc')
 const rows = computed(() => list.data || [])
 const opt = computed(() => plan.options.data || {})
 // Course_Plan columns, named as in the Course_Plan sheet of the input workbook (APU workflow doc):
-// - always shown, first and pinned (cannot be hidden or moved): SI no, Course_ID, section_number, Course_Title, category, faculty_id
+// - always shown and first (cannot be hidden or moved): SI no, Course_ID, section_number, Course_Title, category, faculty_id;
+//   only SI no and Course_ID stay pinned while scrolling sideways, so the rest of the table has room
 // - shown by default, can be hidden: theory_durations, lab_durations, required_room_capacity
 // - every other column is listed A–Z for the viewer to add
 const columns = [
   { key: 'serial_no', label: 'SI no', width: 4.5, sticky: true, align: 'right' },
   { key: 'course_code', label: 'Course_ID', width: 7.5, sticky: true, class: 'font-medium text-ink-gray-9' },
-  { key: 'section_number', label: 'section_number', width: 10, sticky: true, align: 'right' },
-  { key: 'course_name', label: 'Course_Title', width: 15, sticky: true },
-  { key: 'category', label: 'category', width: 11, sticky: true },
-  { key: 'faculty_ids', label: 'faculty_id', width: 14, sticky: true, type: 'chips' },
+  { key: 'section_number', label: 'section_number', width: 10, locked: true, align: 'right' },
+  { key: 'course_name', label: 'Course_Title', width: 15, locked: true },
+  { key: 'category', label: 'category', width: 11, locked: true },
+  { key: 'faculty_ids', label: 'faculty_id', width: 14, locked: true, type: 'chips' },
   { key: 'theory_durations', label: 'theory_durations', width: 9, essential: true },
   { key: 'lab_durations', label: 'lab_durations', width: 8, essential: true },
   { key: 'required_room_capacity', label: 'required_room_capacity', width: 12, align: 'right', essential: true, format: (r) => r.required_room_capacity || '' },

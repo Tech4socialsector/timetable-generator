@@ -26,8 +26,8 @@
               <div class="tt-scroll max-h-80 overflow-y-auto py-1">
                 <template v-for="g in chooserGroups" :key="g.label">
                   <div v-if="g.label" class="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-gray-5">{{ g.label }}</div>
-                  <label v-for="c in g.columns" :key="c.key" class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-surface-gray-2" :class="c.sticky ? 'opacity-60' : ''">
-                    <input type="checkbox" class="rounded border-outline-gray-3" :checked="isVisible(c)" :disabled="c.sticky" @change="toggle(c)" />
+                  <label v-for="c in g.columns" :key="c.key" class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-surface-gray-2" :class="alwaysShown(c) ? 'opacity-60' : ''">
+                    <input type="checkbox" class="rounded border-outline-gray-3" :checked="isVisible(c)" :disabled="alwaysShown(c)" @change="toggle(c)" />
                     <span class="flex-1 truncate text-ink-gray-8">{{ c.label }}</span>
                     <span v-if="c.sticky" class="lucide-pin size-3 text-ink-gray-5" />
                   </label>
@@ -111,7 +111,8 @@ import CellValue from './CellValue.vue'
 import ColumnFilter from './ColumnFilter.vue'
 
 const props = defineProps({
-  columns: { type: Array, required: true }, // [{key, label, width(rem), align, sticky, type, essential, format, class, sortable}]
+  // sticky: pinned on the left while scrolling (and always shown); locked: always shown, scrolls with the rest
+  columns: { type: Array, required: true }, // [{key, label, width(rem), align, sticky, locked, type, essential, format, class, sortable}]
   rows: { type: Array, default: () => [] },
   loading: Boolean,
   rowKey: { type: String, default: 'name' },
@@ -135,22 +136,23 @@ const store = {
 }
 const colKey = computed(() => (props.tableKey ? `tt-cols:${props.tableKey}` : null))
 const stored = colKey.value && store.get(colKey.value)
-const hidden = ref(new Set(stored || (props.essentialDefault ? props.columns.filter((c) => !c.sticky && !c.essential).map((c) => c.key) : [])))
+const alwaysShown = (c) => c.sticky || c.locked
+const hidden = ref(new Set(stored || (props.essentialDefault ? props.columns.filter((c) => !alwaysShown(c) && !c.essential).map((c) => c.key) : [])))
 const dense = ref(!!store.get('tt-dense'))
 const setDense = (v) => { dense.value = v; store.set('tt-dense', v) }
 const persist = () => colKey.value && store.set(colKey.value, [...hidden.value])
 
-const hideable = computed(() => props.columns.filter((c) => !c.sticky))
+const hideable = computed(() => props.columns.filter((c) => !alwaysShown(c)))
 const hasEssential = computed(() => props.columns.some((c) => c.essential))
-const isVisible = (c) => c.sticky || !hidden.value.has(c.key)
+const isVisible = (c) => alwaysShown(c) || !hidden.value.has(c.key)
 const visibleColumns = computed(() => props.columns.filter(isVisible))
 const chooserGroups = computed(() => {
   if (!props.essentialDefault) return [{ label: '', columns: props.columns }]
   const byLabel = (a, b) => a.label.localeCompare(b.label)
   return [
-    { label: 'Always shown', columns: props.columns.filter((c) => c.sticky) },
-    { label: 'Shown by default', columns: props.columns.filter((c) => !c.sticky && c.essential) },
-    { label: 'More columns (A–Z)', columns: props.columns.filter((c) => !c.sticky && !c.essential).sort(byLabel) },
+    { label: 'Always shown', columns: props.columns.filter(alwaysShown) },
+    { label: 'Shown by default', columns: props.columns.filter((c) => !alwaysShown(c) && c.essential) },
+    { label: 'More columns (A–Z)', columns: props.columns.filter((c) => !alwaysShown(c) && !c.essential).sort(byLabel) },
   ].filter((g) => g.columns.length)
 })
 function toggle(c) {
@@ -164,7 +166,7 @@ function setAll() {
   persist()
 }
 function setEssential() {
-  hidden.value = new Set(props.columns.filter((c) => !c.sticky && !c.essential).map((c) => c.key))
+  hidden.value = new Set(props.columns.filter((c) => !alwaysShown(c) && !c.essential).map((c) => c.key))
   persist()
 }
 // room for the header's filter button on top of the column's own width
