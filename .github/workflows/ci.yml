@@ -78,9 +78,14 @@ jobs:
         run: yarn build
 
   server-tests:
-    name: Server tests (MariaDB)
+    # version-16 is what Frappe Cloud runs; develop is what the app is built on
+    name: Server tests (Frappe ${{ matrix.frappe }}, MariaDB)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        frappe: [version-16, develop]
     env:
       DB_ROOT_PASSWORD: root
       BENCH: /home/runner/frappe-bench
@@ -112,11 +117,11 @@ jobs:
           sudo apt-get -qq update
           sudo apt-get install -y -qq redis-server mariadb-client libmariadb-dev
 
-      - name: Bench (Frappe develop)
+      - name: Bench (Frappe ${{ matrix.frappe }})
         run: |
           git config --global init.defaultBranch main
           uv tool install frappe-bench
-          bench init "$BENCH" --frappe-branch develop --skip-assets --no-backups --python "$(which python)"
+          bench init "$BENCH" --frappe-branch ${{ matrix.frappe }} --skip-assets --no-backups --python "$(which python)"
           cd "$BENCH"
           # only redis and the workers are needed for tests
           sed -i '/^watch:/d;/^schedule:/d;/^web:/d;/^socketio:/d' Procfile
