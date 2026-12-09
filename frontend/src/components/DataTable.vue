@@ -20,14 +20,15 @@
         <span class="mr-1 text-sm tabular-nums text-ink-gray-5">{{ filtered.length === rows.length ? `${rows.length} records` : `${filtered.length} of ${rows.length}` }}</span>
         <ColumnChooser :groups="chooserGroups" :visible="new Set(visibleColumns.map((c) => c.key))" :pinned="pins" :locked="alwaysShown"
           :shown="visibleColumns.length" :total="columns.length" :has-essential="hasEssential" :essential-default="essentialDefault"
-          @toggle="toggle" @pin="togglePin" @all="setAll" @essential="setEssential" />
+          :pinned-labels="pinnedLabels" :unfit="unfitPins" :pins-changed="pinsChanged"
+          @toggle="toggle" @pin="togglePin" @reset-pins="resetPins" @all="setAll" @essential="setEssential" />
         <Button :icon="dense ? 'lucide-rows-3' : 'lucide-rows-2'" :label="dense ? 'Comfortable rows' : 'Compact rows'" :tooltip="dense ? 'Comfortable rows' : 'Compact rows'" variant="ghost" @click="setDense(!dense)" />
         <slot name="toolbar" />
       </div>
     </div>
     <!-- table -->
-    <div class="tt-scroll overflow-auto" :style="{ maxHeight }" @scroll="onScroll">
-      <table class="tt-table text-left text-sm" :style="{ width: `max(100%, ${tableWidth}rem)` }">
+    <div ref="scroller" class="tt-scroll overflow-auto" :style="{ maxHeight }" @scroll="onScroll">
+      <table ref="tableEl" class="tt-table text-left text-sm" :style="{ width: `max(100%, ${tableWidth}rem)` }">
         <colgroup><col v-for="c in visibleColumns" :key="c.key" :style="{ width: `${colWidth(c)}rem` }" /></colgroup>
         <thead>
           <tr>
@@ -41,7 +42,13 @@
                   <span :class="sort.key === c.key ? (sort.dir === 1 ? 'lucide-arrow-up' : 'lucide-arrow-down') : 'lucide-arrow-up-down opacity-0 group-hover/sort:opacity-50'" class="size-3 shrink-0" />
                 </button>
                 <span v-else class="truncate">{{ c.label }}</span>
-                <ColumnFilter v-if="columnFilters && c.filterable !== false" :label="c.label" :values="distinct(c)" :model-value="colFilter[c.key]" @update:model-value="(v) => setColFilter(c.key, v)" />
+                <ColumnFilter v-if="columnFilters && c.filterable !== false" :label="c.label" :values="distinct(c)" :model-value="colFilter[c.key]"
+                  :pinned="isPinned(c)" @update:model-value="(v) => setColFilter(c.key, v)" @pin="togglePin(c)" />
+                <button v-if="isPinned(c)" type="button" class="grid size-5 shrink-0 place-items-center rounded text-ink-gray-7 hover:bg-surface-gray-3"
+                  :aria-label="`Unpin ${c.label}`" :title="isStuck(c) ? `Pinned on the left. Click to unpin ${c.label}` : 'Pinned, but there is no room to keep it fixed on this screen. Click to unpin'"
+                  @click.stop="togglePin(c)">
+                  <span class="lucide-pin size-3.5" :class="isStuck(c) ? '' : 'opacity-40'" aria-hidden="true" />
+                </button>
               </div>
             </th>
           </tr>
@@ -65,7 +72,7 @@
           </tr>
           <tr v-for="row in visible" v-else :key="row[rowKey]" class="group/row cursor-pointer focus:outline-none" tabindex="0"
             @click="emit('row-click', row)" @keydown.enter="emit('row-click', row)">
-            <td v-for="c in visibleColumns" :key="c.key"
+            <td v-for="(c, ci) in visibleColumns" :key="c.key"
               class="max-w-0 border-b border-outline-gray-1 bg-surface-base px-3 transition-colors group-hover/row:bg-surface-gray-1 group-focus/row:bg-surface-gray-2"
               :class="[dense ? 'py-1.5' : 'py-2.5', c.class, c.align === 'right' ? 'text-right tabular-nums' : '', stickyClass(c)]" :style="stickyStyle(c)">
               <slot :name="`cell-${c.key}`" :row="row" :value="row[c.key]">
@@ -90,14 +97,17 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Button, Combobox, Popover, Select, TextInput } from 'frappe-ui'
+import { Button, Combobox, Select, TextInput } from 'frappe-ui'
 import CellValue from './CellValue.vue'
 import ColumnChooser from './ColumnChooser.vue'
 import ColumnFilter from './ColumnFilter.vue'
 import FilterPicker from './FilterPicker.vue'
+import { usePins, useStickyOffsets } from '@/composables/usePinnedColumns'
 
 const props = defineProps({
-  // sticky: pinned on the left while scrolling (and always shown); locked: always shown, scrolls with the rest
+  // sticky: always shown and pinned on the left by default (the viewer can unpin it);
+  // locked: always shown, scrolls with the rest. The viewer pins any shown column from the
+  // Columns chooser or the column header; pins are remembered per table (tableKey).
   columns: { type: Array, required: true }, // [{key, label, width(rem), align, sticky, locked, type, essential, format, class, sortable}]
   rows: { type: Array, default: () => [] },
   loading: Boolean,
@@ -129,17 +139,14 @@ const setDense = (v) => { dense.value = v; store.set('tt-dense', v) }
 const persist = () => colKey.value && store.set(colKey.value, [...hidden.value])
 
 const hasEssential = computed(() => props.columns.some((c) => c.essential))
-const isVisible = (c) => alwaysShown(c) || !hidden.value.has(c.key)
 // pinned columns (the page's sticky ones until the viewer chooses) come first and stay on the left
-const pinKey = computed(() => (props.tableKey ? `tt-pins:${props.tableKey}` : null))
-const pins = ref(new Set((pinKey.value && store.get(pinKey.value)) || props.columns.filter((c) => c.sticky).map((c) => c.key)))
-const isPinned = (c) => pins.value.has(c.key)
+const { isPinned, setPinned, reset: resetPins, labels: pinnedLabels, changed: pinsChanged, pins } = usePins(
+  () => props.columns, () => (props.tableKey ? `tt-pins:${props.tableKey}` : null))
+// a pinned column is always shown
+const isVisible = (c) => alwaysShown(c) || isPinned(c) || !hidden.value.has(c.key)
 function togglePin(c) {
-  const next = new Set(pins.value)
-  next.has(c.key) ? next.delete(c.key) : next.add(c.key)
-  pins.value = next
-  if (next.has(c.key) && hidden.value.has(c.key)) toggle(c) // a pinned column is shown
-  if (pinKey.value) store.set(pinKey.value, [...next])
+  if (!isPinned(c) && hidden.value.has(c.key)) showOnly(c) // pinning a hidden column shows it, and it stays shown after unpinning
+  setPinned(c, !isPinned(c))
 }
 const visibleColumns = computed(() => {
   const shown = props.columns.filter(isVisible)
@@ -155,8 +162,16 @@ const chooserGroups = computed(() => {
   ].filter((g) => g.columns.length)
 })
 function toggle(c) {
+  if (isVisible(c)) {
+    // hiding a pinned column also unpins it, so it does not come back pinned later
+    setPinned(c, false)
+    hidden.value = new Set(hidden.value).add(c.key)
+    persist()
+  } else showOnly(c)
+}
+function showOnly(c) {
   const s = new Set(hidden.value)
-  s.has(c.key) ? s.delete(c.key) : s.add(c.key)
+  s.delete(c.key)
   hidden.value = s
   persist()
 }
@@ -165,30 +180,20 @@ function setAll() {
   persist()
 }
 function setEssential() {
+  // pinned columns stay shown (isVisible), so the viewer's pins survive "Default columns"
   hidden.value = new Set(props.columns.filter((c) => !alwaysShown(c) && !c.essential).map((c) => c.key))
   persist()
 }
 // room for the header's filter button on top of the column's own width
-const colWidth = (c) => (c.width || 9) + (props.columnFilters && c.filterable !== false ? 1.5 : 0)
+// and for the pin button a pinned column shows in its header
+const colWidth = (c) => (c.width || 9) + (props.columnFilters && c.filterable !== false ? 1.5 : 0) + (isPinned(c) ? 1.5 : 0)
 const tableWidth = computed(() => visibleColumns.value.reduce((n, c) => n + colWidth(c), 0))
 
 // ---- pinned (sticky) columns
-const scrolled = ref(false)
-const onScroll = (e) => (scrolled.value = e.target.scrollLeft > 0)
-const stickyCols = computed(() => visibleColumns.value.filter(isPinned))
-function stickyStyle(c, head = false) {
-  if (!isPinned(c)) return head ? { zIndex: 1 } : {}
-  let left = 0
-  for (const s of stickyCols.value) {
-    if (s.key === c.key) break
-    left += colWidth(s)
-  }
-  return { position: 'sticky', left: `${left}rem`, zIndex: head ? 3 : 2 }
-}
-function stickyClass(c) {
-  const last = stickyCols.value[stickyCols.value.length - 1]
-  return isPinned(c) && last?.key === c.key && scrolled.value ? 'tt-sticky-edge' : ''
-}
+const scroller = ref(null)
+const tableEl = ref(null)
+const { isStuck, unfit: unfitPins, style: stickyStyle, edgeClass: stickyClass, onScroll } = useStickyOffsets({
+  scroller, table: tableEl, columns: visibleColumns, isPinned, watchSources: [dense] })
 
 // ---- search / filter / sort
 // main list tables pick up ?q= from the top-bar search

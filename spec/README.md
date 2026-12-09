@@ -11,6 +11,10 @@
 - [Course list import and faculty availability](courses/course-import-and-faculty-availability.md) — the sample
   template, importing from the Course list, and marking faculty busy slots.
 
+## Tables
+- [Pinned columns in tables](tables/pinned-columns.md) — choosing which columns stay fixed on the left
+  (Course Plan and every other list).
+
 ## Generate
 - [Generate a timetable for one programme](generate/generate-one-programme.md) — programme-only drafts, and
   re-generating one programme while keeping the others from a version.

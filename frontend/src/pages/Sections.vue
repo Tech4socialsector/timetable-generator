@@ -55,7 +55,8 @@ const rows = computed(() => list.data || [])
 const opt = computed(() => plan.options.data || {})
 // Course_Plan columns, named as in the Course_Plan sheet of the input workbook (APU workflow doc):
 // - always shown and first (cannot be hidden or moved): SI no, Course_ID, section_number, Course_Title, category, faculty_id;
-//   only SI no and Course_ID stay pinned while scrolling sideways, so the rest of the table has room
+//   SI no and Course_ID are pinned by default; each viewer can pin or unpin any shown column from
+//   Columns or a column header's menu (remembered per browser)
 // - shown by default, can be hidden: theory_durations, lab_durations, required_room_capacity
 // - every other column is listed A–Z for the viewer to add
 const columns = [
