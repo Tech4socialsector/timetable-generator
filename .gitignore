@@ -24,3 +24,6 @@ timetable_app/www/timetable.html
 # Playwright
 frontend/test-results/
 frontend/playwright-report/
+
+# local scratch scripts run with bench execute
+timetable_app/_tmp*.py
