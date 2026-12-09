@@ -187,7 +187,8 @@ def master_checks(rows: dict, masters: Masters | None, campus_label: str = "") -
 			elif seats:
 				fit = _fits(masters.rooms, lab=True, buildings=l_build, layouts=l_lay, lab_type=l_type)
 				biggest = max((m["capacity"] or 0 for m in fit), default=0)
-				if biggest < seats:
+				# a lab with no capacity in the Room Master is not limited (as in the solver): nothing to check against
+				if biggest < seats and not any(not m["capacity"] for m in fit):
 					issues.append(_issue("error", "lab_capacity_master", f"{sid} needs a lab for {seats} but the largest suitable lab in the Room Master has {biggest}.", PLAN_SHEET, sid))
 
 	label = {"school": ("unknown_school", "School"), "programme": ("unknown_programme_master", "Programme"), "cohort": ("unknown_cohort", "Cohort")}

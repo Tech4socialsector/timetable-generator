@@ -174,6 +174,13 @@ async function copy() {
     const added = Object.values(r.created).reduce((a, b) => a + b, 0)
     const kept = Object.values(r.existing).reduce((a, b) => a + b, 0)
     toast.success(`Added ${added} records${kept ? `; ${kept} already existed` : ''}`)
+    if (r.skipped_faculty?.length) {
+      dialog.confirm({
+        title: `${r.skipped_faculty.length} faculty not added`,
+        message: `These faculty IDs are not valid email addresses, so they were left out of Master Data. Correct them on the semester plan's Course Plan and Faculty availability, then copy again: ${r.skipped_faculty.join(', ')}`,
+        actions: [{ label: 'OK', variant: 'solid' }],
+      })
+    }
     copyOpen.value = false
     afterImport()
   } catch (e) {

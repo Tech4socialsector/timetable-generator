@@ -169,6 +169,13 @@ class ValidationsOnEdit(unittest.TestCase):
 		self.assertRaises(frappe.ValidationError, self._save, required_cohorts="NOPE26")
 		self.assertRaises(frappe.ValidationError, self._save, school="ZZ")
 
+	def test_lab_without_a_capacity_is_not_limited(self):
+		frappe.get_doc({"doctype": "TT Room Master", "campus": self.campus, "room_id": "L1", "room_name": "L1", "room_type": "LAB", "lab_type": "CHEM LAB"}).insert()
+		self._ins("C9", school="SA", category="CAT_A", lab_durations="2", required_lab_type="CHEM LAB", required_room_capacity=30)
+		frappe.get_doc({"doctype": "TT Room Master", "campus": self.campus, "room_id": "L2", "room_name": "L2", "room_type": "LAB", "lab_type": "BIO LAB", "capacity": 20}).insert()
+		with self.assertRaises(frappe.ValidationError):  # the only bio lab holds 20
+			self._ins("C10", school="SA", category="CAT_A", lab_durations="2", required_lab_type="BIO LAB", required_room_capacity=30)
+
 	def test_category_belongs_to_one_school(self):
 		with self.assertRaises(frappe.ValidationError) as e:
 			self._ins("C2", school="SB", category="CAT_A")
