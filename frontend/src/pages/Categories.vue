@@ -47,7 +47,7 @@ const pendingCount = computed(() => pending.value.size)
 const { canEdit, canEditRow, slots } = useEditing('TT Category')
 const week = useWeek()
 const slotTitle = (n) => slotName(n, week.value.slots, week.value.slots_per_day, week.value.days)
-const list = useRecords('TT Category', ['category_id', 'category_name', 'choice_type', 'choice_count', 'allowed_slots', 'allowed_days', 'preferred_slots'], 'category_id asc')
+const list = useRecords('TT Category', ['category_id', 'category_name', 'choice_type', 'choice_count', 'cross_school', 'allowed_slots', 'allowed_days', 'preferred_slots'], 'category_id asc')
 const sections = createListResource({ doctype: 'TT Section', fields: ['category'], filters: { plan: plan.name }, pageLength: 5000, auto: true, onError: () => {} })
 const counts = computed(() => (sections.data || []).reduce((m, s) => ((m[s.category] = (m[s.category] || 0) + 1), m), {}))
 const rows = computed(() => list.data || [])
@@ -67,6 +67,7 @@ const fields = computed(() => [
   { fieldname: 'category_name', label: 'Name', setOnly: true, description: 'Change which category a course uses on the Course Plan.' },
   { fieldname: 'choice_type', label: 'Scheduling_Type', type: 'select', reqd: true, options: CHOICE_TYPES.map((c) => ({ label: c.label, value: c.value, description: c.help })) },
   { fieldname: 'choice_count', label: 'Scheduling_Count', type: 'int', description: 'How many courses of this category a student takes. Needed before generating for Constrained, Grouped and Virtual types.' },
+  { fieldname: 'cross_school', label: 'Cross-school category', type: 'check', description: 'Courses of several schools use it (e.g. CRX); exempt from one school per category.' },
   { fieldname: 'allowed_slots', label: 'Allowed start slots (empty = regular weekday slots)', type: 'slots', emptyText: week.value.regularText },
 ])
 const open = ref(false)

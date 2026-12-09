@@ -104,8 +104,10 @@ def category_checks(rows: dict) -> list[dict]:
 		# a category with a real scheduling rule must be used; a plain unused one is only noted
 		level = "error" if (ctype and ctype != "NONE") or count else "warning"
 		issues.append(_issue(level, "category_unused", f"Category '{cid}' ({ctype or 'no Scheduling_Type'}) is not used by any course in the Course_Plan.", "Categories", cid))
+	# cross-school categories (e.g. CRX) are shared on purpose
+	cross = {(col(r, "ID", "id") or col(r, "Name")).lower() for r in rows.get("Categories") or [] if _num(r.get("cross_school"))}
 	for cat, schools in sorted(used.items()):
-		if len(schools) > 1:
+		if len(schools) > 1 and cat not in cross:
 			issues.append(_issue("error", "category_multi_school", f"Category '{cat}' is used by more than one school: {', '.join(sorted(schools))}. Each school needs its own categories.", PLAN_SHEET, cat))
 	return issues
 
@@ -267,7 +269,8 @@ def check_section_on_save(doc) -> None:
 	]
 	issues = master_checks({PLAN_SHEET: [section_row(doc)], "Categories": cats}, masters, campus or "")
 	school = (doc.school or "").strip().upper()
-	if doc.category and school:
+	cross = doc.category and frappe.db.get_value("TT Category", {"plan": doc.plan, "category_id": doc.category}, "cross_school")
+	if doc.category and school and not cross:
 		others = frappe.get_all(
 			"TT Section",
 			filters={"plan": doc.plan, "category": doc.category, "name": ("!=", doc.name or ""), "school": ("is", "set")},

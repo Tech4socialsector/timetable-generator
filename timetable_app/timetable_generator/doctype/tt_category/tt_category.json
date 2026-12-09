@@ -11,6 +11,7 @@
   "category_name",
   "choice_type",
   "choice_count",
+  "cross_school",
   "col1",
   "allowed_slots",
   "allowed_days",
@@ -60,6 +61,13 @@
    "label": "Scheduling Count"
   },
   {
+   "default": "0",
+   "fieldname": "cross_school",
+   "fieldtype": "Check",
+   "label": "Cross-school category",
+   "description": "Courses of several schools use this category (e.g. cross-registration courses). Exempt from the one-school-per-category rule; only the programme office edits it."
+  },
+  {
    "fieldname": "col1",
    "fieldtype": "Column Break",
    "idx": 6,
@@ -87,7 +95,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-09 00:30:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Category",

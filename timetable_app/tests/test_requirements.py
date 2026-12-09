@@ -176,6 +176,15 @@ class ValidationsOnEdit(unittest.TestCase):
 		with self.assertRaises(frappe.ValidationError):  # the only bio lab holds 20
 			self._ins("C10", school="SA", category="CAT_A", lab_durations="2", required_lab_type="BIO LAB", required_room_capacity=30)
 
+	def test_cross_school_category_may_span_schools(self):
+		from timetable_app.api.common import plan_rows
+		from timetable_app.api.master_checks import category_checks
+
+		frappe.get_doc({"doctype": "TT Category", "plan": self.plan, "category_id": "CRX", "choice_type": "CONSTRAINED", "choice_count": 1, "cross_school": 1}).insert()
+		self._ins("X1", school="SA", category="CRX")
+		self._ins("X2", school="SB", category="CRX")  # allowed: CRX is cross-school
+		self.assertFalse([i for i in category_checks(plan_rows(self.plan)) if i["code"] == "category_multi_school"])
+
 	def test_category_belongs_to_one_school(self):
 		with self.assertRaises(frappe.ValidationError) as e:
 			self._ins("C2", school="SB", category="CAT_A")
