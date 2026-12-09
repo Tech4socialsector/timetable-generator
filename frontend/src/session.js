@@ -11,6 +11,8 @@ export const session = reactive({
   school_access: null, // { view, edit } school codes for school-role holders; null = not limited
   write_doctypes: [],
   is_approver: false,
+  can_manage_access: false, // Users & access page (System Manager)
+  can_edit_preferences: false, // Rules & preferences weights (programme office or a school PO editor)
   has_access: false,
 })
 

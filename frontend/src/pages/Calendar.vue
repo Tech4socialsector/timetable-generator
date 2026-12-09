@@ -1,11 +1,11 @@
 <template>
-  <PageHead title="Term calendar">
+  <PageHead title="Semester calendar">
     <Select v-if="options.length" v-model="version" class="w-64" :options="options" aria-label="Timetable version" />
   </PageHead>
   <div class="tt-view">
     <div class="tt-ph">
       <div>
-        <h1>Term calendar</h1>
+        <h1>Semester calendar</h1>
         <p>Holidays, one-off room bookings, how many teaching days each weekday gets, and the contact hours each course adds up to.</p>
       </div>
       <div v-if="canEdit" class="tt-actions">
@@ -27,7 +27,7 @@
       <div class="tt-cols">
         <section class="tt-card">
           <div class="tt-card-h"><div><h2>Teaching days by weekday</h2><p>Dates in the cycle on each teaching day, less holidays.</p></div></div>
-          <p v-if="!c.teaching_days.length" class="text-[13.5px] text-[var(--tt-muted)]">Set the cycle dates in Term setup.</p>
+          <p v-if="!c.teaching_days.length" class="text-[13.5px] text-[var(--tt-muted)]">Set the cycle dates in Semester plan setup.</p>
           <div v-for="d in c.teaching_days" :key="d.day" class="tt-ubar">
             <span class="font-medium">{{ d.day }}</span>
             <div class="tt-bar"><i :style="{ width: `${(100 * d.count) / maxDays}%` }" /></div>
@@ -69,13 +69,13 @@
 
       <section class="tt-card">
         <div class="tt-card-h">
-          <div><h2>Contact hours per course</h2><p>Hours a week in the timetable, times the teaching days in the course's sub-term, or the whole term (holidays left out).</p></div>
+          <div><h2>Contact hours per course</h2><p>Hours a week in the timetable, times the teaching days in the course's term, or the whole semester (holidays left out).</p></div>
           <TextInput v-model="q" type="search" placeholder="Search course" class="w-56" />
         </div>
         <p v-if="!c.courses.length" class="text-[13.5px] text-[var(--tt-muted)]">No timetable to count yet.</p>
         <div v-else class="tt-tbl-wrap max-h-[28rem] overflow-y-auto">
           <table class="tt-tbl">
-            <thead class="sticky top-0"><tr><th>Course</th><th>Sub-term</th><th class="num">Sessions / week</th><th class="num">Hours / week</th><th class="num">Classes</th><th class="num">Contact hours</th></tr></thead>
+            <thead class="sticky top-0"><tr><th>Course</th><th>Term</th><th class="num">Sessions / week</th><th class="num">Hours / week</th><th class="num">Classes</th><th class="num">Contact hours</th></tr></thead>
             <tbody>
               <tr v-for="r in courses" :key="r.section_key">
                 <td><b>{{ r.course_code }}</b> <span class="text-[var(--tt-muted)]">{{ r.course_name }}</span></td><td>{{ r.term_id }}</td>

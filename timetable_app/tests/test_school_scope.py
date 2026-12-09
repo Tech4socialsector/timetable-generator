@@ -1,4 +1,4 @@
-"""School-scoped editing: school-role holders view every school but change only their own school's records.
+"""School-scoped editing: school-role holders view every school but change only the schools tagged to their _RW roles.
 
     cd <bench>/sites
     TT_TEST_SITE=timetable.local ../env/bin/python -m unittest timetable_app.tests.test_school_scope
@@ -29,15 +29,17 @@ class SchoolScope(unittest.TestCase):
 		self.school = {}
 		for code in (self.A, self.B):
 			self.school[code] = frappe.get_doc({"doctype": "TT School", "campus": self.campus, "school_code": code, "school_name": code}).insert().name
-			for role in (f"{code}_PC_RW", f"{code}_PO_RO"):
-				if not frappe.db.exists("Role", role):
-					frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
 		self.plan = frappe.get_doc({"doctype": "TT Plan", "plan_name": f"_TT Plan {h}", "campus": self.campus}).insert().name
 		for code in (self.A, self.B):
 			self._ins("TT Programme", program_id=f"P{code}", school=code)
 		self.sec = {code: self._ins("TT Section", course_code=f"C{code}", school=code, category=f"CAT{code}") for code in (self.A, self.B)}
 		self.user = frappe.get_doc({"doctype": "User", "email": f"school-{h.lower()}@example.com", "first_name": "School", "send_welcome_email": 0}).insert()
-		self.user.add_roles("Timetable Viewer", f"{self.A}_PC_RW", f"{self.B}_PO_RO")
+		self.user.add_roles("Timetable Viewer", "PC_RW", "PO_RO")
+		self._tag("PC_RW", self.A)
+		self._tag("PO_RO", self.B)
+
+	def _tag(self, role, code):
+		frappe.get_doc({"doctype": "TT Role School", "user": self.user.name, "role": role, "school": self.school[code]}).insert()
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -67,6 +69,14 @@ class SchoolScope(unittest.TestCase):
 		self.assertEqual(school_access(self.user.name), {"view": [self.A, self.B], "edit": [self.A]})
 		self.user.add_roles("Timetable Manager")  # programme office edits every school
 		self.assertIsNone(school_access(self.user.name))
+
+	def test_untagged_school_role_is_view_only(self):
+		from timetable_app.school_scope import school_access
+
+		frappe.db.delete("TT Role School", {"user": self.user.name})
+		self.assertEqual(school_access(self.user.name), {"view": [], "edit": []})
+		self.as_user()
+		self.assertRaises(frappe.PermissionError, self._save, "TT Section", self.sec[self.A], course_name="Changed")
 
 	def test_sections_of_own_school_only(self):
 		self.as_user()
@@ -106,9 +116,8 @@ class SchoolScope(unittest.TestCase):
 		)
 
 	def test_read_only_school_role_cannot_change(self):
-		user = frappe.get_doc("User", self.user.name)
-		user.remove_roles(f"{self.A}_PC_RW")
-		user.add_roles(f"{self.A}_PO_RO")
+		frappe.get_doc("User", self.user.name).remove_roles("PC_RW")
+		self._tag("PO_RO", self.A)
 		self.as_user()
 		self.assertRaises(frappe.PermissionError, self._save, "TT Section", self.sec[self.A], course_name="Changed")
 

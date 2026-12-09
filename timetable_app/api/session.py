@@ -4,13 +4,21 @@ from __future__ import annotations
 
 import frappe
 
-from timetable_app.api.common import check_plan, course_plan_faculty, is_manager, loads, split_list, week_payload
+from timetable_app.api.common import (
+	check_plan,
+	course_plan_faculty,
+	is_manager,
+	loads,
+	split_list,
+	week_payload,
+)
 from timetable_app.api.review import _hhmm
+from timetable_app.api.scheduler import can_edit_preferences
 from timetable_app.school_scope import school_access
 from timetable_app.timetable_generator.doctype.tt_settings.tt_settings import get_appearance
 from timetable_app.timetable_generator.utils import plan_week
 
-APP_ROLES = {"Timetable Manager", "Timetable Approver", "Timetable Viewer", "System Manager"}
+APP_ROLES = {"Timetable Super Admin", "Timetable Admin", "Timetable Manager", "Timetable Approver", "Timetable Viewer", "System Manager"}
 WRITE_DOCTYPES = ("TT Section", "TT Faculty", "TT Room", "TT Category", "TT Meeting", "TT Term", "TT Programme", "TT Plan",
                   "TT Programme Master", "TT Cohort", "TT Faculty Master", "TT Room Master", "TT Time Slot", "TT School", "TT Campus",
                   "TT Holiday", "TT Room Booking")
@@ -31,6 +39,12 @@ def get_session() -> dict:
 		"roles": sorted(roles & APP_ROLES),
 		"is_manager": is_manager(),
 		"is_approver": bool(roles & {"Timetable Approver", "System Manager"}),
+		# Users & access page: permission management, which only a System Manager may do (api/roles.py checks it again)
+		"can_manage_access": bool(roles & {"System Manager", "Timetable Super Admin", "Timetable Admin"}),
+		# role rights (permission grids) and app roles stay with the System Manager
+		"can_manage_roles": "System Manager" in roles,
+		# Rules & preferences: programme office, or a school PO with edit access (api/scheduler.py checks again)
+		"can_edit_preferences": can_edit_preferences(),
 		"has_access": has_app_permission(),
 		"appearance": get_appearance(),
 		# school-role holders edit only their own school's records (school_scope.py); null = not limited
@@ -44,7 +58,7 @@ def get_session() -> dict:
 def list_plans() -> list[dict]:
 	plans = frappe.get_list(
 		"TT Plan",
-		fields=["name", "plan_name", "campus", "academic_year", "start_date", "end_date", "status", "active_version", "modified"],
+		fields=["name", "plan_name", "campus", "academic_year", "career", "start_date", "end_date", "status", "active_version", "modified"],
 		order_by="modified desc",
 		limit_page_length=0,
 	)
@@ -103,7 +117,7 @@ def get_overview(plan: str) -> dict:
 		current["current"] = True
 	return {
 		"badges": _nav_badges(plan, doc.active_version, versions),
-		"plan": {k: doc.get(k) for k in ("name", "plan_name", "campus", "academic_year", "start_date", "end_date", "status", "active_version", "time_limit", "frozen", "require_verification")},
+		"plan": {k: doc.get(k) for k in ("name", "plan_name", "campus", "academic_year", "plan_year", "plan_month", "career", "start_date", "end_date", "status", "active_version", "time_limit", "frozen", "require_verification")},
 		"slots": [{"slot_index": s.slot_index, "label": s.label, "start_time": _hhmm(s.start_time), "end_time": _hhmm(s.end_time), "regular": s.regular} for s in doc.slots],
 		"week": week_payload(plan),
 		"counts": counts,

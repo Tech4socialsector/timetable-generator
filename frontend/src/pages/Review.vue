@@ -22,7 +22,7 @@
     <div class="tt-ph">
       <div class="min-w-0">
         <h1>Review &amp; adjust</h1>
-        <p>{{ v.version_label }} · {{ v.source }}<template v-if="v.programme"> · {{ v.keep_from ? `${v.programme} re-generated, other programmes kept` : `${v.programme} only (draft, cannot be submitted)` }}</template>. {{ v.editable ? 'Drag a session to another slot, or click it to choose a slot and room.' : 'This version is read only.' }}</p>
+        <p>{{ v.version_label }} · {{ v.source }}<template v-if="v.programme"> · {{ v.keep_from ? `${v.programme} re-generated, other programmes kept` : `${v.programme} only (draft, cannot be submitted)` }}</template>. {{ v.editable ? 'Drag a session to another slot, or click it to choose a slot and room.' : 'This version is read only.' }}<template v-if="v.editable && v.source !== 'Manual edit'"> Your first move saves a new version, “Manual edit of {{ v.version_label }}”, and keeps this one as generated.</template></p>
       </div>
     </div>
     <div class="tt-tiles">
@@ -42,7 +42,7 @@
             <button v-for="o in VIEWS" :key="o.value" type="button" :aria-pressed="view === o.value" @click="view = o.value">{{ o.label }}</button>
           </div>
           <Combobox v-if="view !== 'all'" v-model="value" class="w-64" :options="valueOptions" :placeholder="`Choose ${viewLabel.toLowerCase()}`" />
-          <Select v-model="term" :options="termOptions" placeholder="All sub-terms" />
+          <Select v-model="term" :options="termOptions" placeholder="All terms" />
           <TextInput v-if="view === 'all'" v-model="search" type="search" placeholder="Course, faculty, room" class="w-56" :debounce="200" />
           <div class="ml-auto flex items-center gap-2">
             <span class="tt-pill acc tabular-nums">{{ shown.length }} sessions</span>
@@ -129,7 +129,7 @@
   </Dialog>
 
   <EntryDialog v-model:open="entryOpen" :entry="selected" :slots="v?.slots || []" :week="v?.week" :faculty="data?.faculty || {}" :rooms="data?.rooms || []"
-    :issues="selected ? byEntry[selected.name] || [] : []" :editable="!!v?.editable" @moved="reloadAll" />
+    :issues="selected ? byEntry[selected.name] || [] : []" :editable="!!v?.editable" @moved="afterMove" />
 </template>
 
 <script setup>
@@ -162,7 +162,8 @@ const byEntry = computed(() => issuesByEntry(checks.value))
 const actions = useVersionActions(() => ver.reload())
 
 const VIEWS = [
-  { label: 'Cohort', value: 'cohort' }, { label: 'Faculty', value: 'faculty' }, { label: 'Room', value: 'room' },
+  // Course: every section of one course (APU workflow: course-wise timetable)
+  { label: 'Cohort', value: 'cohort' }, { label: 'Course', value: 'course' }, { label: 'Faculty', value: 'faculty' }, { label: 'Room', value: 'room' },
   { label: 'Programme', value: 'programme' }, { label: 'Category', value: 'category' }, { label: 'All', value: 'all' },
 ]
 const view = ref(route.query.view || 'cohort')
@@ -182,10 +183,14 @@ const valueOptions = computed(() => {
     case 'room': return (data.value?.rooms || []).map((r) => ({ label: `${r.room_name} (${r.capacity || 0})`, value: r.room_id }))
     case 'programme': return uniq(e.flatMap((x) => x.program_ids))
     case 'category': return uniq(e.map((x) => x.category))
+    case 'course': {
+      const names = Object.fromEntries(e.map((x) => [x.course_code, x.course_name]))
+      return uniq(e.map((x) => x.course_code)).map((c) => ({ label: names[c] ? `${c} · ${names[c]}` : c, value: c }))
+    }
     default: return []
   }
 })
-const termOptions = computed(() => [{ label: 'All sub-terms', value: 'ALL' }, ...[...new Set(entries.value.map((e) => e.term_id))].sort().map((t) => ({ label: t, value: t }))])
+const termOptions = computed(() => [{ label: 'All terms', value: 'ALL' }, ...[...new Set(entries.value.map((e) => e.term_id))].sort().map((t) => ({ label: t, value: t }))])
 const shown = computed(() => {
   let list = filterEntries(entries.value, view.value, value.value, term.value)
   const q = search.value.trim().toLowerCase()
@@ -250,10 +255,10 @@ function clashChoose() {
 async function clashForce() {
   clash.busy = true
   try {
-    await api('timetable_app.api.review.move_entry', { entry: clash.entry.name, day_index: clash.day_index, slot_index: clash.slot_index, force: 1 }, { silent: true })
-    toast.success('Moved with clashes')
+    const r = await api('timetable_app.api.review.move_entry', { entry: clash.entry.name, day_index: clash.day_index, slot_index: clash.slot_index, force: 1 }, { silent: true })
+    if (!r.new_version) toast.success('Moved with clashes')
     clash.open = false
-    reloadAll()
+    afterMove(r)
   } catch (e) {
     toast.error(errorMessage(e))
   } finally {
@@ -266,8 +271,8 @@ async function onDrop({ entry, day_index, slot_index }) {
   try {
     const r = await call('timetable_app.api.review.move_entry', { entry: entry.name, day_index, slot_index })
     if (r.saved) {
-      toast.success('Session moved')
-      return reloadAll()
+      if (!r.new_version) toast.success('Session moved')
+      return afterMove(r)
     }
     Object.assign(clash, {
       open: true, busy: false, issues: r.issues, entry, day_index, slot_index,
@@ -276,6 +281,15 @@ async function onDrop({ entry, day_index, slot_index }) {
   } catch (e) {
     toast.error(e.messages?.[0] || e.message)
   }
+}
+
+// the first manual move on a generated version goes into a new "Manual edit of ..." version: open it
+function afterMove(r) {
+  if (r?.new_version) {
+    toast.success('Saved as a new version, "Manual edit of …"; the generated timetable is unchanged')
+    return router.push({ name: 'Review', params: { plan: plan.name, version: r.version }, query: route.query })
+  }
+  reloadAll()
 }
 
 function reloadAll() {

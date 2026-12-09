@@ -66,8 +66,14 @@ PENALTY_PARTS = {
 }
 
 
+# A weight of WEIGHT_SCALE keeps the original solver's penalty; 2 x WEIGHT_SCALE doubles it (Rules & preferences).
+# 1,00,000 (was 100) so weights can be set finely.
+WEIGHT_SCALE = 100_000
+OLD_WEIGHT_SCALE = 100  # versions generated before the change recorded weights on this scale
+
+
 def _scaled(base: int, weight: float) -> int:
-	return max(0, round(base * float(weight) / 100.0))
+	return max(0, round(base * float(weight) / WEIGHT_SCALE))
 
 
 @dataclass

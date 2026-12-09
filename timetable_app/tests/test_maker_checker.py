@@ -26,19 +26,16 @@ class MakerChecker(unittest.TestCase):
 		h = frappe.generate_hash(length=4).upper()
 		self.S = f"ZM{h}"
 		campus = frappe.get_doc({"doctype": "TT Campus", "campus_name": f"_TT Campus {h}"}).insert().name
-		frappe.get_doc({"doctype": "TT School", "campus": campus, "school_code": self.S, "school_name": self.S}).insert()
-		for g in ("PO", "PC"):
-			role = f"{self.S}_{g}_RW"
-			if not frappe.db.exists("Role", role):
-				frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
+		self.school = frappe.get_doc({"doctype": "TT School", "campus": campus, "school_code": self.S, "school_name": self.S}).insert().name
+		frappe.get_doc({"doctype": "TT Room Master", "campus": campus, "room_id": "R1", "room_name": "Room 1", "room_type": "CLASSROOM", "capacity": 60}).insert()
 		self.plan = frappe.get_doc({"doctype": "TT Plan", "plan_name": f"_TT Plan {h}", "campus": campus}).insert().name
 		frappe.get_doc({"doctype": "TT Programme", "plan": self.plan, "program_id": "PA", "school": self.S}).insert()
 		self.sec = self._ins("TT Section", course_code="C1", course_name="Old title", school=self.S)
 		self.cat = self._ins("TT Category", category_id="CORE", choice_type="NONE")
 		frappe.db.set_value("TT Plan", self.plan, "require_verification", 1)  # after the initial upload
-		self.po = self._user("po", f"{self.S}_PO_RW")
-		self.po2 = self._user("po2", f"{self.S}_PO_RW")
-		self.pc = self._user("pc", f"{self.S}_PC_RW")
+		self.po = self._user("po", "PO_RW")
+		self.po2 = self._user("po2", "PO_RW")
+		self.pc = self._user("pc", "PC_RW")
 		self.office = self._user("office", "Timetable Manager")  # programme office
 
 	def tearDown(self):
@@ -48,6 +45,8 @@ class MakerChecker(unittest.TestCase):
 	def _user(self, prefix, role):
 		u = frappe.get_doc({"doctype": "User", "email": f"{prefix}-{self.S.lower()}@example.com", "first_name": prefix, "send_welcome_email": 0}).insert()
 		u.add_roles("Timetable Viewer", role)
+		if role in ("PO_RW", "PC_RW"):
+			frappe.get_doc({"doctype": "TT Role School", "user": u.name, "role": role, "school": self.school}).insert()
 		return u.name
 
 	def _ins(self, doctype, **values):
@@ -108,8 +107,15 @@ class MakerChecker(unittest.TestCase):
 		frappe.set_user(self.po)
 		self._save("TT Section", self.sec, course_name="New title")
 		self.assertEqual(changes.get_pending_refs(self.plan, "TT Section"), [self.sec])
-		self.assertEqual(changes.get_pending_refs(self.plan, "TT Faculty"), [])
-		self.assertRaises(frappe.ValidationError, changes.get_pending_refs, self.plan, "TT Room")
+		for untracked in ("TT Faculty", "TT Room"):  # never verified, so never pending
+			self.assertEqual(changes.get_pending_refs(self.plan, untracked), [])
+
+	def test_faculty_availability_needs_no_verification(self):
+		fac = frappe.get_doc({"doctype": "TT Faculty", "plan": self.plan, "faculty_id": "f1@example.edu", "program_ids": "PA"}).insert(ignore_permissions=True).name
+		frappe.set_user(self.pc)
+		self._save("TT Faculty", fac, faculty_name="Changed by PC")
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.exists("TT Change", {"plan": self.plan, "ref_doctype": "TT Faculty"}))
 
 	def test_edits_fold_into_one_change_and_reverting_clears_it(self):
 		frappe.set_user(self.po)

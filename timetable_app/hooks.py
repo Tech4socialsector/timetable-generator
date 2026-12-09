@@ -166,9 +166,9 @@ doc_events = {
 		"validate": "timetable_app.school_scope.validate",
 		"on_trash": [
 			"timetable_app.school_scope.on_trash",
-			*(["timetable_app.maker_checker.on_trash"] if dt in ("TT Section", "TT Category", "TT Faculty", "TT Meeting") else []),
+			*(["timetable_app.maker_checker.on_trash"] if dt in ("TT Section", "TT Category", "TT Meeting") else []),
 		],
-		**({"on_update": "timetable_app.maker_checker.on_update"} if dt in ("TT Section", "TT Category", "TT Faculty", "TT Meeting") else {}),
+		**({"on_update": "timetable_app.maker_checker.on_update"} if dt in ("TT Section", "TT Category", "TT Meeting") else {}),
 	}
 	for dt in (
 		"TT Section", "TT Programme", "TT Category", "TT Meeting", "TT Faculty", "TT Programme Master", "TT Cohort", "TT Faculty Master",

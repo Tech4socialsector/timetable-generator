@@ -11,14 +11,14 @@ export const NAV = [
     group: 'Setup & data',
     items: [
       { label: 'Master Data', icon: 'lucide-database', route: 'MasterData', app: true },
-      { label: 'Term setup', icon: 'lucide-calendar', route: 'PlanSetup' },
-      { label: 'Term calendar', icon: 'lucide-clock', route: 'Calendar' },
-      { label: 'Course list', icon: 'lucide-book-open', route: 'Sections', badge: 'sections' },
-      { label: 'Meetings', icon: 'lucide-users', route: 'Meetings' },
+      { label: 'Semester plan setup', icon: 'lucide-calendar', route: 'PlanSetup' },
+      { label: 'Semester calendar', icon: 'lucide-clock', route: 'Calendar' },
+      { label: 'Course Plan', icon: 'lucide-book-open', route: 'Sections', badge: 'sections' },
+      { label: 'Meeting Slots', icon: 'lucide-users', route: 'Meetings' },
       { label: 'Faculty availability', icon: 'lucide-user-round', route: 'Faculty', badge: 'faculty' },
       { label: 'Classrooms & labs', icon: 'lucide-door-open', route: 'Rooms' },
-      { label: 'Course categories', icon: 'lucide-tag', route: 'Categories' },
-      { label: 'Bulk upload', icon: 'lucide-upload', route: 'Import' },
+      { label: 'Categories', icon: 'lucide-tag', route: 'Categories' },
+      // Bulk upload (Import) is hidden from the menu: Course Plan has its own upload (APU workflow doc). The page still opens by URL.
       { label: 'Changes to verify', icon: 'lucide-badge-check', route: 'Changes', badge: 'changes' },
     ],
   },
@@ -39,6 +39,7 @@ export const NAV = [
     group: 'Admin',
     items: [
       { label: 'Activity & messages', icon: 'lucide-bell', route: 'Activity' },
+      { label: 'Users & access', icon: 'lucide-key-round', route: 'Access', app: true, adminOnly: true },
       { label: 'Settings', icon: 'lucide-settings', action: 'settings' },
     ],
   },
@@ -48,7 +49,13 @@ export const NAV = [
 export const HOME_NAV = [
   { group: 'Workspace', items: [{ label: 'Campuses', icon: 'lucide-map-pin', route: 'Campuses', app: true }] },
   { group: 'Setup & data', items: [{ label: 'Master Data', icon: 'lucide-database', route: 'MasterData', app: true }] },
-  { group: 'Admin', items: [{ label: 'Settings', icon: 'lucide-settings', action: 'settings' }] },
+  {
+    group: 'Admin',
+    items: [
+      { label: 'Users & access', icon: 'lucide-key-round', route: 'Access', app: true, adminOnly: true },
+      { label: 'Settings', icon: 'lucide-settings', action: 'settings' },
+    ],
+  },
 ]
 
 export const PAGE_TITLES = Object.fromEntries(

@@ -26,7 +26,7 @@ from timetable_app.school_scope import school_access
 from timetable_app.timetable_generator.utils import DAY_FIELDS
 
 SHEETS = ("Categories", "Sections")  # internal names; "Sections" is the Course_Plan sheet
-SECTION_FIELDS = [k for k in section_values({}) if k not in ("serial_no",)]
+SECTION_FIELDS = list(section_values({}))
 CATEGORY_FIELDS = list(category_values({}))
 
 
@@ -40,9 +40,9 @@ def _check_upload(plan: str):
 	if frappe.db.get_value("TT Plan", plan, "frozen"):
 		frappe.throw(_("This cycle is frozen. Unfreeze it before uploading data."))
 	if frappe.db.get_value("TT Plan", plan, "status") == "Finalised":
-		frappe.throw(_("This term is finalised. Reopen it before uploading data."))
+		frappe.throw(_("This semester plan is finalised. Reopen it before uploading data."))
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):
-		frappe.throw(_("A timetable is being generated for this term. Wait for it to finish or cancel it."))
+		frappe.throw(_("A timetable is being generated for this semester plan. Wait for it to finish or cancel it."))
 
 
 def _read(file_url: str) -> tuple[dict[str, list[dict]], list[str]]:
@@ -62,7 +62,6 @@ def _provided(values: dict, row: dict, kind: str) -> dict:
 		k: v for k, v in values.items() if v not in (None, "") and not (isinstance(v, int | float) and v == 0)
 	}
 	if kind == "Sections":
-		out.pop("serial_no", None)
 		if not col(row, "term_id"):
 			out.pop("term_id", None)  # section_values() fills FULL for an empty cell
 	return out
@@ -137,10 +136,10 @@ def _plan_items(plan: str, rows: dict[str, list[dict]]) -> list[dict]:
 			current = index[sheet].get(key)
 			given = _provided(values, r, sheet)
 			if not current:
-				item.update(
-					action="add", values=values if sheet == "Categories" else {**values, "serial_no": None}
-				)
+				item.update(action="add", values=values)
 				continue
+			if sheet == "Sections" and current.get("serial_no"):
+				given.pop("serial_no", None)  # an SI no, once set, does not change (APU workflow doc)
 			changes = [k for k, v in given.items() if not _same(v, current.get(k))]
 			item.update(
 				action="update" if changes else "same",
@@ -245,6 +244,35 @@ def import_upload(plan: str, file_url: str) -> dict:
 	counts: Counter = Counter()
 	skipped: list[str] = []
 	frappe.local.tt_auto_faculty = []
+	frappe.local.tt_masters = {}  # Master Data loaded once for every row's checks
+	frappe.local.tt_upload_logging = True  # uploaded Course_Plan rows go to the other office for verification
+	try:
+		_import_items(plan, rows, counts, skipped)
+	finally:
+		frappe.local.tt_upload_logging = False
+		frappe.local.tt_masters = None
+	if added := ensure_categories(plan):
+		counts["Categories added from courses"] = added
+	auto = getattr(frappe.local, "tt_auto_faculty", None) or []
+	frappe.local.tt_auto_faculty = []
+	if auto:
+		counts["Faculty added from courses"] = len(set(auto))
+	filled = fill_from_master(plan)
+	counts.update({k: v for k, v in filled.items() if isinstance(v, int) and v})
+	frappe.db.set_value(
+		"TT Plan", plan, {"readiness": None, "readiness_checked_on": None}, update_modified=True
+	)
+	return {
+		"counts": dict(counts),
+		"skipped": skipped,
+		"notes": filled.get("notes", []),
+		"faculty_added": sorted(set(auto)),
+		"faculty_to_check": faculty_to_check(plan),
+	}
+
+
+def _import_items(plan: str, rows: dict, counts: Counter, skipped: list[str]) -> None:
+	"""Write the upload's rows one by one; a row that fails is skipped with its reason, the rest go in."""
 	doctype = {"Categories": "TT Category", "Course_Plan": "TT Section"}
 	for item in _plan_items(plan, rows):
 		where = f"{item['sheet']} row {item['row']} ({item['key']})"
@@ -269,22 +297,24 @@ def import_upload(plan: str, file_url: str) -> dict:
 			frappe.db.rollback(save_point="tt_course_plan_row")
 			frappe.clear_last_message()
 			skipped.append(f"{where}: {frappe.utils.strip_html(str(e))}")
-	auto = getattr(frappe.local, "tt_auto_faculty", None) or []
-	frappe.local.tt_auto_faculty = []
-	if auto:
-		counts["Faculty added from courses"] = len(set(auto))
-	filled = fill_from_master(plan)
-	counts.update({k: v for k, v in filled.items() if isinstance(v, int) and v})
-	frappe.db.set_value(
-		"TT Plan", plan, {"readiness": None, "readiness_checked_on": None}, update_modified=True
-	)
-	return {
-		"counts": dict(counts),
-		"skipped": skipped,
-		"notes": filled.get("notes", []),
-		"faculty_added": sorted(set(auto)),
-		"faculty_to_check": faculty_to_check(plan),
-	}
+
+
+def ensure_categories(plan: str) -> int:
+	"""Every category the plan's courses use gets a Category record (APU workflow: categories populate from the
+	Course Plan). New ones have no Scheduling_Type yet, so generation asks the PO to set it."""
+	have = {(c or "").lower() for c in frappe.get_all("TT Category", filters={"plan": plan}, pluck="category_id")}
+	used = sorted({c.strip() for c in frappe.get_all("TT Section", filters={"plan": plan}, pluck="category", distinct=True) if c and c.strip()})
+	added = 0
+	for cid in used:
+		if cid.lower() in have:
+			continue
+		doc = frappe.get_doc({"doctype": "TT Category", "plan": plan, "category_id": cid, "category_name": cid, "choice_type": ""})
+		doc.flags.tt_system = True  # a consequence of the upload, not a person's edit: no school check or verification
+		# system step of the upload: the uploader may add courses without having rights on categories
+		doc.insert(ignore_permissions=True)
+		have.add(cid.lower())
+		added += 1
+	return added
 
 
 def faculty_to_check(plan: str) -> int:
@@ -311,7 +341,7 @@ def fill_from_master(plan: str) -> dict:
 	out: dict = {"Programmes added from Master Data": 0, "Rooms added from Master Data": 0, "notes": []}
 	if not campus:
 		out["notes"].append(
-			_("This term has no campus, so nothing was taken from Master Data. Set the campus in Term setup.")
+			_("This semester plan has no campus, so nothing was taken from Master Data. Set the campus in Semester plan setup.")
 		)
 		return out
 
@@ -368,7 +398,7 @@ def fill_from_master(plan: str) -> dict:
 	missing_terms = sorted({(s.term_id or "FULL").upper() for s in sections} - terms - {"FULL"})
 	if missing_terms:
 		out["notes"].append(
-			_("Add these terms with their dates in Term setup: {0}").format(", ".join(missing_terms))
+			_("Add these terms with their dates in Semester plan setup: {0}").format(", ".join(missing_terms))
 		)
 	return out
 
@@ -405,6 +435,7 @@ def download(plan: str):
 
 # Course_Plan columns: (what to enter, example). Same order and names as the upload reads.
 COURSE_PLAN_HELP = {
+	"SI no": ("Required. Serial number of the row; it never changes once uploaded.", "1"),
 	"Course_ID": ("Required. The course code.", "DEV101"),
 	"section_number": ("Section number, 1 if the course has one section. Course_ID + section must be unique.", "1"),
 	"Course_Title": ("Course name.", "Development Theory"),

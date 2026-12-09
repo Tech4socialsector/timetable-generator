@@ -80,7 +80,7 @@ def get_calendar(plan: str, version: str | None = None) -> dict:
 		"bookings": bookings, "teaching_days": [], "courses": [], "notes": [],
 	}  # fmt: skip
 	if not (p.start_date and p.end_date):
-		out["notes"].append(_("Set the cycle's start and end dates in Term setup to count teaching days and contact hours."))
+		out["notes"].append(_("Set the cycle's start and end dates in Semester plan setup to count teaching days and contact hours."))
 		return out
 
 	per_day = Counter(d.strftime("%a") for d in _dates(p.start_date, p.end_date) if d.strftime("%a") in days and d not in holidays)
@@ -158,10 +158,10 @@ def download_ics(plan: str, kind: str, key: str, version: str | None = None):
 		frappe.throw(_("There is no timetable version yet."))
 	v = check_version(version)
 	if v.plan != plan:
-		frappe.throw(_("That version belongs to another term."))
+		frappe.throw(_("That version belongs to another semester plan."))
 	p = frappe.db.get_value("TT Plan", plan, ["start_date", "end_date", "plan_name"], as_dict=True)
 	if not (p.start_date and p.end_date):
-		frappe.throw(_("Set the cycle's start and end dates in Term setup first."))
+		frappe.throw(_("Set the cycle's start and end dates in Semester plan setup first."))
 	days = list(plan_week(plan).days)
 	holidays = _holidays(plan)
 	ranges = _term_ranges(plan, p.start_date, p.end_date)

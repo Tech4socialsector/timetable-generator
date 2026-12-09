@@ -1,6 +1,5 @@
 <template>
   <PageHead title="Faculty availability">
-    <Button v-if="canEdit" variant="solid" icon-left="lucide-plus" label="New faculty" @click="edit(null)" />
   </PageHead>
   <div class="tt-page">
     <PageIntro title="Faculty availability" icon="lucide-users" description="Faculty named in this cycle's Course Plan: when each can teach, and how their teaching load compares with the slots they are free." />
@@ -8,7 +7,7 @@
     <p v-if="toCheck.length" class="tt-notice mb-4">
       <span class="ic lucide-calendar-clock size-4 shrink-0" aria-hidden="true" />
       <span class="flex-1">
-        <b>{{ toCheck.length }} {{ toCheck.length === 1 ? 'faculty member has' : 'faculty have' }} every slot free</b> because they came in with the Course list.
+        <b>{{ toCheck.length }} {{ toCheck.length === 1 ? 'faculty member has' : 'faculty have' }} every slot free</b> because they came in with the Course Plan.
         Open each one and mark the slots they're busy; a person who really is free all week can be ticked as checked.
       </span>
       <button type="button" class="tt-btn sm" @click="table?.setFilter('availability_checked', 'todo')">Show them</button>

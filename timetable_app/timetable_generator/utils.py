@@ -56,7 +56,7 @@ def ensure_unique(doc, field, label):
 		return
 	value = doc.get(field)
 	if value and frappe.db.exists(doc.doctype, {"plan": doc.plan, field: value, "name": ("!=", doc.name)}):
-		frappe.throw(_("{0} '{1}' already exists in term {2}.").format(label, value, doc.plan), frappe.DuplicateEntryError)
+		frappe.throw(_("{0} '{1}' already exists in semester plan {2}.").format(label, value, doc.plan), frappe.DuplicateEntryError)
 
 
 def ensure_unique_in_campus(doc, field, label):
@@ -140,6 +140,6 @@ def assert_plan_editable(doc):
 		return
 	status, frozen = frappe.db.get_value("TT Plan", doc.plan, ["status", "frozen"]) or (None, 0)
 	if status == "Finalised":
-		frappe.throw(_("Term {0} is finalised. Reopen it before changing its data.").format(doc.plan))
+		frappe.throw(_("Semester plan {0} is finalised. Reopen it before changing its data.").format(doc.plan))
 	if frozen and not doc.flags.tt_restoring:
-		frappe.throw(_("Term {0} is frozen. Unfreeze it before changing its data.").format(doc.plan), title=_("Frozen"))
+		frappe.throw(_("Semester plan {0} is frozen. Unfreeze it before changing its data.").format(doc.plan), title=_("Frozen"))

@@ -19,6 +19,7 @@ from timetable_app.api.common import (
 	week_payload,
 )
 from timetable_app.engine.checks import check_entries, free_slots, occupied
+from timetable_app.school_scope import school_access
 
 EDITABLE = ("Draft", "Changes Requested")
 
@@ -42,7 +43,7 @@ def get_version(version: str) -> dict:
 	data.pop("hint", None)
 	data.pop("log", None)
 	data["has_log"] = bool(doc.log)
-	data["editable"] = doc.approval_status in EDITABLE and doc.run_status == "Completed" and is_manager()
+	data["editable"] = doc.approval_status in EDITABLE and doc.run_status == "Completed" and _may_edit_timetable()
 	data["slots"] = [{"slot_index": s.slot_index, "label": s.label, "start_time": _hhmm(s.start_time), "end_time": _hhmm(s.end_time), "regular": s.regular} for s in plan.slots]
 	data["plan_status"] = plan.status
 	data["week"] = week_payload(v.plan)
@@ -70,7 +71,8 @@ def _load_entry(name: str) -> tuple[dict, dict]:
 	row = frappe.db.get_value("TT Entry", name, ["version"], as_dict=True)
 	if not row:
 		frappe.throw(_("Session not found."), frappe.DoesNotExistError)
-	v = check_version(row.version, "write")
+	# read is enough to look at a session; move_entry checks who may move it (programme office or its school's editors)
+	v = check_version(row.version)
 	return row, v
 
 
@@ -123,10 +125,32 @@ def move_options(entry: str) -> dict:
 	return {"entry": me, "options": options, "needs_room": needs_room}
 
 
-@frappe.whitelist()
+def _may_edit_timetable() -> bool:
+	"""Programme office, or a PO/PC with edit access to at least one school (APU workflow: the PC edits the
+	generated timetable). Which sessions they may move is checked per session."""
+	access = school_access()
+	return is_manager() or bool(access and access["edit"])
+
+
+def _check_can_move(plan: str, me: dict):
+	if is_manager():
+		return
+	access = school_access()
+	school = (frappe.db.get_value("TT Section", {"plan": plan, "section_key": me["section_key"]}, "school") or "").strip().upper()
+	if not access or school not in access["edit"]:
+		frappe.throw(
+			_("You can move sessions of {0} courses only; {1} belongs to {2}.").format(
+				", ".join(access["edit"]) if access and access["edit"] else _("no school"), me["course_code"], school or _("no school")
+			),
+			frappe.PermissionError,
+		)
+
+
+@frappe.whitelist(methods=["POST"])
 def move_entry(entry: str, day_index: int, slot_index: int, room_id: str | None = None, force: int = 0) -> dict:
+	"""Move one session. On a generated (or imported) version the move goes into a new "Manual edit of ..." version,
+	so the generated timetable stays as it was (APU workflow: each manual update is saved as a separate version)."""
 	_row, v = _load_entry(entry)
-	require_manager()
 	if v.approval_status not in EDITABLE:
 		frappe.throw(_("Only draft versions can be changed. Create an editable copy first."))
 	d, s = cint(day_index), cint(slot_index)
@@ -139,12 +163,20 @@ def move_entry(entry: str, day_index: int, slot_index: int, room_id: str | None 
 	new_room = me["room_id"] if room_id is None else (room_id or "")
 	if new_room and new_room not in ctx.rooms:
 		frappe.throw(_("Unknown room {0}.").format(new_room))
+	_check_can_move(v.plan, me)
+	if frappe.db.get_value("TT Plan", v.plan, "status") == "Finalised":
+		frappe.throw(_("The semester plan is finalised. Reopen it before changing a timetable."))
 	cand = {**me, "day_index": d, "slot_index": s, "room_id": new_room}
 	issues = _conflicts_for(cand, entries, ctx)
 	if issues and not cint(force):
 		return {"saved": False, "issues": issues}
-	all_issues = apply_move(v.name, me, d, s, new_room, ctx)
-	return {"saved": True, "issues": issues, "hard_issues": len(all_issues)}
+	version = v.name
+	if frappe.db.get_value("TT Version", version, "source") != "Manual edit":
+		label = frappe.db.get_value("TT Version", version, "version_label")
+		version = _copy_version(version, _("Manual edit of {0}").format(label), source="Manual edit")
+		me = {**me, "name": frappe.db.get_value("TT Entry", {"version": version, "session_key": me["session_key"]})}
+	all_issues = apply_move(version, me, d, s, new_room, ctx)
+	return {"saved": True, "issues": issues, "hard_issues": len(all_issues), "version": version, "new_version": version != v.name}
 
 
 def apply_move(version: str, me: dict, d: int, s: int, new_room: str, ctx, note: str = "") -> list[dict]:
@@ -233,24 +265,31 @@ def reopen_plan(plan: str):
 	return "ok"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def copy_version(version: str, label: str | None = None) -> str:
 	"""Editable copy of any completed version (e.g. to adjust an approved timetable)."""
-	v = check_version(version)
+	check_version(version)
 	require_manager()
+	return _copy_version(version, label)
+
+
+def _copy_version(version: str, label: str | None = None, source: str | None = None) -> str:
+	"""Copy a completed version and its sessions into a new draft. Callers check rights."""
+	v = check_version(version)
 	src = frappe.get_doc("TT Version", version)
 	if src.run_status != "Completed":
 		frappe.throw(_("Only completed versions can be copied."))
 	if frappe.db.get_value("TT Plan", v.plan, "status") == "Finalised":
-		frappe.throw(_("The term is finalised. Reopen it before creating a new version."))
+		frappe.throw(_("The semester plan is finalised. Reopen it before creating a new version."))
+	# a school editor's manual edit may create the copy: the caller checked their rights (ignore_permissions below)
 	new = frappe.get_doc({
-		"doctype": "TT Version", "plan": src.plan, "version_label": label or f"{src.version_label} (copy)", "source": src.source,
+		"doctype": "TT Version", "plan": src.plan, "version_label": label or f"{src.version_label} (copy)", "source": source or src.source,
 		"run_status": "Completed", "approval_status": "Draft", "solver_status": src.solver_status, "objective": src.objective,
 		"best_bound": src.best_bound, "wall_time": src.wall_time, "solutions_found": src.solutions_found, "entries_count": src.entries_count,
 		"weights": src.weights, "violations": src.violations, "soft_issues": src.soft_issues, "checks": src.checks,
 		"hard_issues": src.hard_issues, "stats": src.stats, "hint": src.hint, "hint_from": src.name, "time_limit": src.time_limit,
 		"started_at": src.started_at, "finished_at": src.finished_at,
-	}).insert()  # fmt: skip
+	}).insert(ignore_permissions=not is_manager())  # fmt: skip
 	fields = [f.fieldname for f in frappe.get_meta("TT Entry").fields if f.fieldtype not in ("Section Break", "Column Break")]
 	rows = frappe.get_all("TT Entry", filters={"version": version}, fields=fields, limit_page_length=0)
 	now, user = now_datetime(), frappe.session.user

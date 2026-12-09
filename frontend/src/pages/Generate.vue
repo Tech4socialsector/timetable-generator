@@ -89,7 +89,7 @@
       <div class="mt-4 flex items-center gap-3">
         <Button variant="solid" icon-left="lucide-play" label="Generate" :loading="starting"
           :disabled="!session.is_manager || !!runningVersion || (readiness && !readiness.ok) || finalised" @click="generate" />
-        <span v-if="finalised" class="text-sm text-ink-gray-6">The term is finalised; reopen it from Versions to generate again.</span>
+        <span v-if="finalised" class="text-sm text-ink-gray-6">The semester plan is finalised; reopen it from Versions to generate again.</span>
         <span v-else-if="!readiness" class="text-sm text-ink-gray-6">Run the readiness check first.</span>
         <span v-else-if="!readiness.ok" class="text-sm text-ink-red-7">Fix the blocking problems first.</span>
       </div>
@@ -152,8 +152,8 @@ const pct = computed(() => {
 // what the run is doing, step by step (stages from scheduler.run_version)
 const STEPS = [
   { key: 'queued', label: 'Queued', title: 'Waiting to start', explain: 'The run is in the queue until a background worker picks it up.' },
-  { key: 'reading', label: 'Read data', title: 'Reading the term’s data', explain: 'Loading the courses, cohorts, faculty availability, rooms, categories and rules, and checking them again.' },
-  { key: 'building', label: 'Build model', title: 'Building the scheduling model', explain: 'Turning every session, room, cohort and rule into variables and constraints the solver can work with. Large terms take a minute.' },
+  { key: 'reading', label: 'Read data', title: 'Reading the semester plan’s data', explain: 'Loading the courses, cohorts, faculty availability, rooms, categories and rules, and checking them again.' },
+  { key: 'building', label: 'Build model', title: 'Building the scheduling model', explain: 'Turning every session, room, cohort and rule into variables and constraints the solver can work with. Large semester plans take a minute.' },
   { key: 'first', label: 'First timetable', title: 'Looking for a first timetable', explain: 'Searching for any timetable that meets every hard rule: no cohort, faculty or room clashes, rooms that fit, faculty only when available. On a large term this can take several minutes.' },
   { key: 'improving', label: 'Improve', title: 'Improving the timetable', explain: '' },
   { key: 'saving', label: 'Save', title: 'Saving the best timetable', explain: 'Writing the best timetable found as a new version.' },

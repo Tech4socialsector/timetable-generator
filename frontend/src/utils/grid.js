@@ -16,6 +16,8 @@ export function filterEntries(entries, view, value, term) {
         return e.program_ids.includes(value)
       case 'category':
         return e.category === value
+      case 'course':
+        return e.course_code === value
       case 'section':
         return e.section_key === value
       default:

@@ -4,12 +4,12 @@
     <div class="tt-ph">
       <div>
         <h1>{{ campus }} campus</h1>
-        <p>The campus's terms (one per timetable cycle) and the Master Data they all share.</p>
+        <p>The campus's semester plans (one per timetable cycle) and the Master Data they all share.</p>
       </div>
       <div class="tt-actions items-center">
         <button v-if="masters.data?.can_delete_campus" type="button" class="tt-btn danger" @click="deleteCampus"><span class="lucide-trash-2 size-[18px]" aria-hidden="true" /> Delete campus</button>
         <router-link class="tt-btn" :to="{ name: 'MasterData', query: { campus } }"><span class="lucide-database size-[18px]" aria-hidden="true" /> Master Data</router-link>
-        <button v-if="session.is_manager" type="button" class="tt-btn primary" @click="showNew = true"><span class="lucide-plus size-[18px]" aria-hidden="true" /> New term</button>
+        <button v-if="session.is_manager" type="button" class="tt-btn primary" @click="showNew = true"><span class="lucide-plus size-[18px]" aria-hidden="true" /> New semester plan</button>
       </div>
     </div>
 
@@ -18,21 +18,21 @@
       <section class="flex flex-col gap-3">
         <div class="flex items-center gap-2 border-b border-[var(--tt-line)] pb-2">
           <span class="lucide-calendar-days size-[18px] text-[var(--tt-accent)]" aria-hidden="true" />
-          <h2 class="tt-heading text-[18px] font-semibold">Terms</h2>
+          <h2 class="tt-heading text-[18px] font-semibold">Semester plans</h2>
           <span class="tt-pill tabular-nums">{{ terms.length }}</span>
-          <TextInput v-if="terms.length > PAGE" v-model="q" type="search" placeholder="Search terms" class="ml-auto w-full max-w-56" aria-label="Search terms" />
+          <TextInput v-if="terms.length > PAGE" v-model="q" type="search" placeholder="Search semester plans" class="ml-auto w-full max-w-56" aria-label="Search semester plans" />
         </div>
         <div v-if="!plans.data" class="tt-card-grid"><div v-for="n in 2" :key="n" class="h-56 animate-pulse rounded-[10px] bg-surface-gray-2" /></div>
         <div v-else-if="!terms.length" class="tt-card items-center py-8 text-center text-[var(--tt-muted)]">
-          No terms on this campus yet.
-          <span v-if="!masterTotal">Fill its <router-link class="text-[var(--tt-accent)] underline" :to="{ name: 'MasterData', query: { campus } }">Master Data</router-link> first, then create the first term.</span>
-          <button v-if="session.is_manager" type="button" class="tt-btn primary mt-2" @click="showNew = true">Create the first term</button>
+          No semester plans on this campus yet.
+          <span v-if="!masterTotal">Fill its <router-link class="text-[var(--tt-accent)] underline" :to="{ name: 'MasterData', query: { campus } }">Master Data</router-link> first, then create the first semester plan.</span>
+          <button v-if="session.is_manager" type="button" class="tt-btn primary mt-2" @click="showNew = true">Create the first semester plan</button>
         </div>
         <template v-else>
           <div v-if="shownTerms.length" class="tt-card-grid"><TermCard v-for="t in shownTerms" :key="t.name" :term="t" /></div>
-          <p v-else class="tt-card py-6 text-center text-[var(--tt-muted)]">No terms match “{{ q }}”.</p>
+          <p v-else class="tt-card py-6 text-center text-[var(--tt-muted)]">No semester plans match “{{ q }}”.</p>
           <button v-if="hiddenCount" type="button" class="tt-btn self-center" @click="showAll = true">
-            Show all {{ matched.length }} terms <span class="lucide-chevron-down size-4" aria-hidden="true" />
+            Show all {{ matched.length }} semester plans <span class="lucide-chevron-down size-4" aria-hidden="true" />
           </button>
         </template>
       </section>
@@ -41,7 +41,7 @@
         <div class="flex items-center gap-2 border-b border-[var(--tt-line)] pb-2">
           <span class="lucide-database size-[18px] text-[var(--tt-accent)]" aria-hidden="true" />
           <h2 class="tt-heading text-[18px] font-semibold">Master Data</h2>
-          <span class="text-[13px] text-[var(--tt-muted)]">Shared by every term on this campus</span>
+          <span class="text-[13px] text-[var(--tt-muted)]">Shared by every semester plan on this campus</span>
         </div>
         <div v-if="!masters.data" class="h-24 animate-pulse rounded-[10px] bg-surface-gray-2" />
         <div v-else class="tt-tiles">
@@ -94,8 +94,8 @@ function deleteCampus() {
   if (terms.value.length) {
     // the server refuses too; say why before asking for the name
     return dialog.confirm({
-      title: `${c} still has terms`,
-      message: `Delete or move its ${terms.value.length} ${terms.value.length === 1 ? 'term' : 'terms'} first, then delete the campus.`,
+      title: `${c} still has semester plans`,
+      message: `Delete or move its ${terms.value.length} ${terms.value.length === 1 ? 'semester plan' : 'semester plans'} first, then delete the campus.`,
       icon: 'lucide-info',
       actions: [{ label: 'OK', variant: 'solid' }],
     })

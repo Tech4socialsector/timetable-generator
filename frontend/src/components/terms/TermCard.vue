@@ -11,7 +11,7 @@
       <span class="tt-pill" :class="term.running ? 'acc' : STATUS_PILL[term.status]">{{ term.running ? 'Generating' : term.status }}</span>
     </div>
     <div>
-      <div class="mb-1.5 flex justify-between text-[12.5px] text-[var(--tt-muted)]"><span>Term progress</span><span class="tabular-nums">{{ term.progress }} of 8 steps</span></div>
+      <div class="mb-1.5 flex justify-between text-[12.5px] text-[var(--tt-muted)]"><span>Progress</span><span class="tabular-nums">{{ term.progress }} of 8 steps</span></div>
       <div class="flex gap-1" role="img" :aria-label="`${term.progress} of 8 steps complete`">
         <span v-for="n in 8" :key="n" class="h-1.5 flex-1 rounded-full" :class="n <= term.progress ? 'bg-[var(--tt-brand)]' : n === term.progress + 1 ? 'bg-[var(--tt-brand-2)]' : 'bg-[var(--tt-line-soft)]'" />
       </div>
@@ -22,6 +22,15 @@
         <dd class="text-[20px] font-semibold tabular-nums">{{ t[1] }}</dd>
       </div>
     </dl>
+    <!-- next cycle: last cycle's inputs (same Excel format as the upload) and its published timetable (APU workflow) -->
+    <div class="flex flex-wrap gap-2 text-[12.5px]">
+      <button type="button" class="tt-btn sm" @click.stop.prevent="download('timetable_app.api.data_io.export_inputs', { plan: term.name })">
+        <span class="lucide-file-spreadsheet size-3.5" aria-hidden="true" /> Inputs (Excel)
+      </button>
+      <button v-if="term.active_version" type="button" class="tt-btn sm" @click.stop.prevent="download('timetable_app.api.reports.download', { version: term.active_version, report: 'full' })">
+        <span class="lucide-calendar-range size-3.5" aria-hidden="true" /> Timetable (Excel)
+      </button>
+    </div>
     <div class="mt-auto flex items-center text-[12.5px] text-[var(--tt-muted)]">
       <span>{{ term.start_date ? `${fmtDate(term.start_date)} to ${fmtDate(term.end_date)}` : 'Dates not set' }}</span>
       <span class="ml-auto inline-flex items-center gap-1 font-medium text-[var(--tt-accent)]">Open <span class="lucide-arrow-right size-3.5" aria-hidden="true" /></span>
@@ -30,6 +39,8 @@
 </template>
 
 <script setup>
+import { download } from '@/utils/api'
+
 defineProps({ term: { type: Object, required: true } })
 const STATUS_PILL = { Setup: '', Ready: 'acc', Generated: 'warn', Finalised: 'ok' }
 const fmtDate = (d) => (d ? new Date(`${d}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '…')

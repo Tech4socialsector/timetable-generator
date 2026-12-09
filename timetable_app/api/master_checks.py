@@ -104,8 +104,10 @@ def category_checks(rows: dict) -> list[dict]:
 		# a category with a real scheduling rule must be used; a plain unused one is only noted
 		level = "error" if (ctype and ctype != "NONE") or count else "warning"
 		issues.append(_issue(level, "category_unused", f"Category '{cid}' ({ctype or 'no Scheduling_Type'}) is not used by any course in the Course_Plan.", "Categories", cid))
+	# cross-school categories (e.g. CRX) are shared on purpose
+	cross = {(col(r, "ID", "id") or col(r, "Name")).lower() for r in rows.get("Categories") or [] if _num(r.get("cross_school"))}
 	for cat, schools in sorted(used.items()):
-		if len(schools) > 1:
+		if len(schools) > 1 and cat not in cross:
 			issues.append(_issue("error", "category_multi_school", f"Category '{cat}' is used by more than one school: {', '.join(sorted(schools))}. Each school needs its own categories.", PLAN_SHEET, cat))
 	return issues
 
@@ -187,7 +189,8 @@ def master_checks(rows: dict, masters: Masters | None, campus_label: str = "") -
 			elif seats:
 				fit = _fits(masters.rooms, lab=True, buildings=l_build, layouts=l_lay, lab_type=l_type)
 				biggest = max((m["capacity"] or 0 for m in fit), default=0)
-				if biggest < seats:
+				# a lab with no capacity in the Room Master is not limited (as in the solver): nothing to check against
+				if biggest < seats and not any(not m["capacity"] for m in fit):
 					issues.append(_issue("error", "lab_capacity_master", f"{sid} needs a lab for {seats} but the largest suitable lab in the Room Master has {biggest}.", PLAN_SHEET, sid))
 
 	label = {"school": ("unknown_school", "School"), "programme": ("unknown_programme_master", "Programme"), "cohort": ("unknown_cohort", "Cohort")}
@@ -212,6 +215,70 @@ def master_checks(rows: dict, masters: Masters | None, campus_label: str = "") -
 	return issues
 
 
+# Scheduling types that use Scheduling_Count (NONE and COMPLETE do not); decision of 2026-12-08
+COUNT_TYPES = {"CONSTRAINED", "GROUPED", "VIRTUAL_STAFFED", "VIRTUAL_OPEN"}
+# Course_Plan columns that must be filled before a timetable is generated (APU workflow doc)
+REQUIRED_FOR_GENERATION = {
+	"SI no": "SI no", "course_code": "Course_ID", "section_number": "section_number", "course_name": "Course_Title",
+	"category": "category", "faculty_id": "faculty_id",
+}  # fmt: skip
+
+
+def generation_checks(rows: dict) -> list[dict]:
+	"""What the APU workflow requires before generation: the six Course_Plan columns, and Scheduling_Type (and, for types
+	that use it, Scheduling_Count) on every category."""
+	issues = []
+	for r in rows.get(PLAN_SHEET) or []:
+		missing = [label for key, label in REQUIRED_FOR_GENERATION.items() if not text(r.get(key))]
+		if missing:
+			ref = f"{col(r, 'course_code') or '?'} section {col(r, 'section_number') or '?'}"
+			issues.append(_issue("error", "required_missing", f"{ref}: fill in {', '.join(missing)}.", PLAN_SHEET, ref))
+	for r in rows.get("Categories") or []:
+		cid = col(r, "ID") or col(r, "Name")
+		kind = normalise_choice_type(col(r, "choice_type")) if col(r, "choice_type") else ""
+		if not kind:
+			issues.append(_issue("error", "scheduling_type_missing", f"Category {cid}: set its Scheduling_Type.", "Categories", cid))
+		elif kind in COUNT_TYPES and not _num(col(r, "choice_count")):
+			issues.append(_issue(
+				"error", "scheduling_count_missing", f"Category {cid} is {kind}: set its Scheduling_Count.", "Categories", cid
+			))  # fmt: skip
+	return issues
+
+
 def validate_rows(rows: dict, campus: str | None) -> list[dict]:
 	"""All upload validations for workbook rows of a plan on ``campus``."""
 	return category_checks(rows) + master_checks(rows, load_masters(campus), campus or "")
+
+
+def check_section_on_save(doc) -> None:
+	"""The upload validations, applied when one course is added or changed in the app (APU workflow: "These validations
+	must also be enforced when updating existing data"). Errors stop the save; warnings are left to the readiness check."""
+	if doc.flags.tt_system or doc.flags.skip_master_checks or frappe.flags.in_install or frappe.flags.in_migrate:
+		return
+	from timetable_app.api.common import section_row
+
+	campus = frappe.db.get_value("TT Plan", doc.plan, "campus")
+	cache = getattr(frappe.local, "tt_masters", None)  # set by an upload: one load for all its rows
+	if cache is None:
+		masters = load_masters(campus)
+	else:
+		masters = cache[campus] if campus in cache else cache.setdefault(campus, load_masters(campus))
+	cats = [
+		{"ID": c.category_id, "Name": c.category_name, "choice_type": c.choice_type, "choice_count": c.choice_count}
+		for c in frappe.get_all("TT Category", filters={"plan": doc.plan}, fields=["category_id", "category_name", "choice_type", "choice_count"])
+	]
+	issues = master_checks({PLAN_SHEET: [section_row(doc)], "Categories": cats}, masters, campus or "")
+	school = (doc.school or "").strip().upper()
+	cross = doc.category and frappe.db.get_value("TT Category", {"plan": doc.plan, "category_id": doc.category}, "cross_school")
+	if doc.category and school and not cross:
+		others = frappe.get_all(
+			"TT Section",
+			filters={"plan": doc.plan, "category": doc.category, "name": ("!=", doc.name or ""), "school": ("is", "set")},
+			pluck="school", distinct=True,
+		)  # fmt: skip
+		other = sorted({o.strip().upper() for o in others} - {school, ""})
+		if other:
+			issues.append(_issue("error", "category_multi_school", f"Category '{doc.category}' is already used by {', '.join(other)}. Each school needs its own categories.", PLAN_SHEET, doc.category))
+	errors = [i["message"] for i in issues if i["level"] == "error"]
+	if errors:
+		frappe.throw("<br>".join(frappe.utils.escape_html(m) for m in errors[:5]), title=frappe._("Check against Master Data"))

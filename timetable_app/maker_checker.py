@@ -20,9 +20,11 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
-from timetable_app.school_scope import UNSCOPED_ROLES, record_schools
+from timetable_app.school_scope import SCHOOL_ROLES, UNSCOPED_ROLES, record_schools, role_schools
 
-TRACKED = ("TT Section", "TT Category", "TT Faculty", "TT Meeting")
+# TT Faculty is not tracked: faculty availability is edited without verification (APU workflow doc); who teaches a
+# course is a TT Section change, which is.
+TRACKED = ("TT Section", "TT Category", "TT Meeting")
 NO_CHECK_FOR_PO = {"TT Category": {"choice_type", "choice_count"}}  # Scheduling_Type / Scheduling_Count
 SKIP_FIELDS = {"plan", "section_key"}
 TITLE = {
@@ -66,11 +68,11 @@ def maker_group(user: str, schools: set[str]) -> str:
 	roles = set(frappe.get_roles(user))
 	if roles & UNSCOPED_ROLES or user == "Administrator":
 		return "PO"
-	# school RW roles on the record's schools; a record with no school yet uses all of the person's school roles
+	# school RW roles tagged with the record's schools; a record with no school yet uses all of the person's RW roles
 	groups = {
-		r.split("_")[-2]
-		for r in roles
-		if r.endswith(("_PO_RW", "_PC_RW")) and (not schools or r.rsplit("_", 2)[0].upper() in schools)
+		SCHOOL_ROLES[r][0]
+		for r, tagged in role_schools(user).items()
+		if r.endswith("_RW") and (not schools or tagged & schools)
 	}
 	return "PO" if "PO" in groups else "PC" if "PC" in groups else "PO"
 
@@ -86,7 +88,7 @@ def can_check(change, user: str | None = None) -> bool:
 	# workflow roles: the programme office is the PO side of every school
 	if other == "PO" and (roles & UNSCOPED_ROLES or user == "Administrator"):
 		return True
-	mine = {r.rsplit("_", 2)[0].upper() for r in roles if r.endswith(f"_{other}_RW")}
+	mine = role_schools(user).get(f"{other}_RW", set())
 	return bool(mine & schools) if schools else bool(mine)
 
 
@@ -101,8 +103,14 @@ def _skip(doc) -> bool:
 		or frappe.flags.in_install
 		or frappe.flags.in_migrate
 		or not doc.get("plan")
-		or not _plan_flags(doc.plan).get("require_verification")
+		or not (_plan_flags(doc.plan).get("require_verification") or _upload_row(doc))
 	)
+
+
+def _upload_row(doc) -> bool:
+	"""A Course_Plan row written by an upload: verified by the other office of its school even before verification is
+	switched on (APU workflow: rows of the initial bulk upload by the PO must be verified by the school's PC)."""
+	return doc.doctype == "TT Section" and bool(getattr(frappe.local, "tt_upload_logging", False))
 
 
 def on_update(doc, method=None):

@@ -70,7 +70,7 @@
         <div v-if="ents.loading && !ents.data" class="h-32 animate-pulse rounded-[8px] bg-surface-gray-2" />
         <div v-else class="tt-tbl-wrap max-h-[26rem] overflow-y-auto">
           <table class="tt-tbl">
-            <thead class="sticky top-0"><tr><th>Course</th><th>Title</th><th>Room</th><th>Faculty</th><th>Cohorts</th><th>Sub-term</th></tr></thead>
+            <thead class="sticky top-0"><tr><th>Course</th><th>Title</th><th>Room</th><th>Faculty</th><th>Cohorts</th><th>Term</th></tr></thead>
             <tbody>
               <tr v-for="e in shownCellClasses" :key="e.name">
                 <td class="whitespace-nowrap font-medium">{{ sessionLabel(e) }}</td>

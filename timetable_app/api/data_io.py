@@ -6,6 +6,8 @@ import io
 import json
 from collections import Counter
 
+import re
+
 import frappe
 import openpyxl
 from frappe import _
@@ -128,9 +130,9 @@ def import_workbook(plan: str, file_url: str, import_timetable: int = 0) -> dict
 	if frappe.db.get_value("TT Plan", plan, "frozen"):
 		frappe.throw(_("This cycle is frozen. Unfreeze it before uploading data."))
 	if frappe.db.get_value("TT Plan", plan, "status") == "Finalised":
-		frappe.throw(_("This term is finalised. Reopen it before importing data."))
+		frappe.throw(_("This semester plan is finalised. Reopen it before importing data."))
 	if frappe.db.exists("TT Version", {"plan": plan, "run_status": ("in", ["Queued", "Running"])}):
-		frappe.throw(_("A timetable is being generated for this term. Wait for it to finish or cancel it."))
+		frappe.throw(_("A timetable is being generated for this semester plan. Wait for it to finish or cancel it."))
 	content = _file_bytes(file_url)
 	rows = read_workbook(content)
 	missing = [s for s in ("Sections", "Faculty", "Rooms", "Categories") if s not in rows]
@@ -147,6 +149,7 @@ def import_workbook(plan: str, file_url: str, import_timetable: int = 0) -> dict
 	def insert(doctype, values, ref):
 		doc = frappe.get_doc({"doctype": doctype, "plan": plan, **values})
 		doc.flags.skip_unique = True
+		doc.flags.skip_master_checks = True  # whole-workbook import: validated as a whole before it starts
 		try:
 			doc.insert()
 			counts[doctype] += 1
@@ -302,7 +305,7 @@ def download_template():
 		"Rooms": [["R101", "Block A 101", "CLASSROOM", 50, "", "", "BLOCK A", "ALL", "ALL", "ALL", "ALL", "ALL", "NONE"]],
 		"Faculty": [["jane.doe@example.edu", "Jane Doe", "1,2,3,4", "1,2,3,4", "ALL", "ALL", "1,2", "NONE", "MADEV", "No", ""]],
 		"Meeting Slots": [["MADEV", "MADEV_TERM1", "14,15,16", "STUDENT_ONLY"]],
-		"Sections": [["DEV101", 1, "Development Theory", "CORE", "jane.doe@example.edu", "1,1", "", 40, "", "", "", "MADEV26", "",
+		"Sections": [[1, "DEV101", 1, "Development Theory", "CORE", "jane.doe@example.edu", "1,1", "", 40, "", "", "", "MADEV26", "",
 					  "", "", "", "MADEV", "MADEV_TERM1", "2027-01-18", "2027-05-07", "", "", "SoDev", "", 4, ""]],
 	}  # fmt: skip
 	sheets = {name: (cols, examples.get(name, [])) for name, cols in INPUT_SHEETS.items()}
@@ -332,15 +335,54 @@ def export_inputs(plan: str):
 	_send(f"{frappe.scrub(plan)}_inputs.xlsx", write_workbook(to_file_sheets(sheets)))
 
 
+@frappe.whitelist(methods=["POST"])
+def export_course_plan_rows(plan: str, rows: list | str) -> None:
+	"""The Course_Plan rows the viewer has filtered on screen, in the upload format (one Course_Plan sheet).
+
+	rows: [[Course_ID, section_number], ...] as shown in the table."""
+	check_plan(plan)
+	wanted = frappe.parse_json(rows) if isinstance(rows, str) else rows
+	if not isinstance(wanted, list) or len(wanted) > 20000:
+		frappe.throw(_("Choose the rows to download."))
+	keys = set()
+	for r in wanted:
+		if not isinstance(r, (list, tuple)) or len(r) != 2:
+			frappe.throw(_("Choose the rows to download."))
+		keys.add((str(r[0]), cint(r[1])))
+	cols = plan_sheet_columns(plan)["Sections"]
+	data = [r for r in plan_rows(plan)["Sections"] if (str(r.get("course_code")), cint(r.get("section_number"))) in keys]
+	sheets = {"Sections": (cols, [[r.get(c) for c in cols] for r in data])}
+	safe = re.sub(r"[^a-z0-9]+", "_", frappe.scrub(plan)).strip("_") or "plan"  # plain ASCII for the download header
+	_send(f"{safe}_course_plan_filtered.xlsx", write_workbook(to_file_sheets(sheets)))
+
+
 # --------------------------------------------------------------------------- plan setup
 
 
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+
 @frappe.whitelist()
-def create_plan(plan_name: str, campus: str | None = None, academic_year: str | None = None, start_date=None, end_date=None, copy_from: str | None = None) -> str:
+def create_plan(
+	plan_name: str, campus: str | None = None, academic_year: str | None = None, start_date: str | None = None,
+	end_date: str | None = None,
+	copy_from: str | None = None, plan_year: int | None = None, plan_month: str | None = None, career: str | None = None,
+) -> str:
 	require_manager()
 	if not frappe.has_permission("TT Plan", "create"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	career = (career or "ALL").upper()
+	if career not in ("ALL", "UG", "PG"):
+		frappe.throw(_("Career must be UG, PG or ALL."))
+	plan_year = frappe.utils.cint(plan_year) or None
+	if plan_year and not 2000 <= plan_year <= 2100:
+		frappe.throw(_("Enter a year like 2027."))
+	if plan_month and plan_month not in MONTHS:
+		frappe.throw(_("Choose a month."))
+	if not academic_year and plan_month and plan_year:
+		academic_year = f"{plan_month} {plan_year}"
 	p = frappe.get_doc({"doctype": "TT Plan", "plan_name": plan_name, "campus": campus, "academic_year": academic_year,
+						"plan_year": plan_year, "plan_month": plan_month or None, "career": career,
 						"start_date": start_date or None, "end_date": end_date or None})  # fmt: skip
 	if copy_from:
 		check_plan(copy_from)
@@ -357,6 +399,7 @@ def create_plan(plan_name: str, campus: str | None = None, academic_year: str | 
 			for row in frappe.get_all(dt, filters={"plan": copy_from}, fields=["*"], limit_page_length=0):
 				doc = frappe.get_doc({"doctype": dt, "plan": p.name, **{k: v for k, v in row.items() if k not in skip}})
 				doc.flags.skip_unique = True
+				doc.flags.skip_master_checks = True  # a copy of a plan's data, checked by the readiness check
 				doc.insert()
 	return p.name
 
@@ -381,6 +424,16 @@ def get_options(plan: str) -> dict:
 	for r in frappe.get_all("TT Section", filters={"plan": plan}, fields=["required_cohorts", "optional_cohorts"], limit_page_length=0):
 		cohorts.update(split_list(r.required_cohorts or "", upper=True))
 		cohorts.update(split_list(r.optional_cohorts or "", upper=True))
+	campus = frappe.db.get_value("TT Plan", plan, "campus")
+	# dropdowns offer the campus's Master Data (APU workflow: faculty and cohorts from the master lists)
+	faculty = {
+		(f.faculty_id or "").lower(): {"faculty_id": (f.faculty_id or "").lower(), "faculty_name": f.faculty_name}
+		for f in frappe.get_all("TT Faculty", filters={"plan": plan}, fields=["faculty_id", "faculty_name"], limit_page_length=0)
+	}
+	if campus:
+		for f in frappe.get_all("TT Faculty Master", filters={"campus": campus, "disabled": 0}, fields=["faculty_id", "faculty_name"], limit_page_length=0):
+			faculty.setdefault((f.faculty_id or "").lower(), {"faculty_id": (f.faculty_id or "").lower(), "faculty_name": f.faculty_name})
+		cohorts.update(c.upper() for c in frappe.get_all("TT Cohort", filters={"campus": campus, "disabled": 0}, pluck="cohort_id") if c)
 	for r in frappe.get_all("TT Room", filters={"plan": plan}, fields=["building", "layouts", "lab_type"], limit_page_length=0):
 		if r.building:
 			buildings_layouts["buildings"].add(r.building)
@@ -393,7 +446,7 @@ def get_options(plan: str) -> dict:
 		"category_schools": _category_schools(plan),
 		"terms": frappe.get_all("TT Term", filters={"plan": plan}, fields=["term_id", "start_date", "end_date"], order_by="start_date asc", limit_page_length=0),
 		"categories": frappe.get_all("TT Category", filters={"plan": plan}, fields=["category_id", "category_name", "choice_type"], order_by="category_id asc", limit_page_length=0),
-		"faculty": frappe.get_all("TT Faculty", filters={"plan": plan}, fields=["faculty_id", "faculty_name"], order_by="faculty_name asc", limit_page_length=0),
+		"faculty": sorted((f for k, f in faculty.items() if k), key=lambda f: (f["faculty_name"] or f["faculty_id"]).lower()),
 		"rooms": frappe.get_all("TT Room", filters={"plan": plan}, fields=["room_id", "room_name", "room_type", "capacity", "building", "lab_type"], order_by="room_name asc", limit_page_length=0),
 		"cohorts": sorted(cohorts),
 		"schools": vals("TT Section", "school"),

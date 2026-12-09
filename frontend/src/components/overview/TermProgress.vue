@@ -1,7 +1,7 @@
 <template>
   <section class="tt-card">
     <div class="tt-card-h">
-      <div><h2>Term progress</h2><p>{{ done }} of {{ steps.length }} steps complete. Select a step to open it.</p></div>
+      <div><h2>Semester plan progress</h2><p>{{ done }} of {{ steps.length }} steps complete. Select a step to open it.</p></div>
     </div>
     <ol class="tt-flow">
       <li v-for="(s, i) in steps" :key="s.key">

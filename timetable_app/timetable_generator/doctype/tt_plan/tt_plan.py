@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate
 
+from timetable_app.engine.runner import WEIGHT_SCALE
 from timetable_app.engine.scenario_builder import split_list
 from timetable_app.engine.week import ALL_DAYS, MAX_SLOTS_PER_DAY
 from timetable_app.timetable_generator.utils import DAY_FIELDS, clear_week_cache
@@ -18,6 +19,7 @@ DEFAULT_SLOTS = [
 	("Slot 4", "16:00:00", "18:00:00", 1),
 	("Evening", "18:45:00", "20:45:00", 0),
 ]
+
 
 PREFERENCE_KEYS = ["meeting", "faculty_rest", "faculty_free_day", "session_gap", "balance", "building", "layout"]
 WEIGHT_FIELDS = ["w_meeting", "w_faculty_rest", "w_faculty_free_day", "w_session_gap", "w_balance", "w_building", "w_layout"]
@@ -34,7 +36,7 @@ class TTPlan(Document):
 	def validate(self):
 		self.plan_name = (self.plan_name or "").strip()
 		if self.start_date and self.end_date and getdate(self.end_date) < getdate(self.start_date):
-			frappe.throw(_("The term ends before it starts."))
+			frappe.throw(_("The semester plan ends before it starts."))
 		self.set_default_slots()
 		self.validate_week()
 		self._week_change = self.detect_week_change()
@@ -42,9 +44,9 @@ class TTPlan(Document):
 		for f in WEIGHT_FIELDS:
 			v = self.get(f)
 			if v is None:
-				self.set(f, 100)
-			elif not 0 <= v <= 1000:
-				frappe.throw(_("{0} must be between 0 and 1000.").format(self.meta.get_label(f)))
+				self.set(f, WEIGHT_SCALE)
+			elif not 0 <= v <= 10 * WEIGHT_SCALE:
+				frappe.throw(_("{0} must be between 0 and {1}.").format(_(self.meta.get_label(f)), f"{10 * WEIGHT_SCALE:,}"))
 		self.validate_preferences_off()
 		if not 1 <= (self.time_limit or 0) <= 600:
 			frappe.throw(_("Time limit must be 1 to 600 minutes."))
@@ -150,7 +152,7 @@ class TTPlan(Document):
 
 	def on_trash(self):
 		if frappe.db.exists("TT Version", {"plan": self.name, "run_status": ("in", ["Queued", "Running"])}):
-			frappe.throw(_("A timetable is being generated for this term. Cancel it first."))
+			frappe.throw(_("A timetable is being generated for this semester plan. Cancel it first."))
 		frappe.db.set_value("TT Plan", self.name, "active_version", None, update_modified=False)
 		for dt in PLAN_DOCTYPES:
 			frappe.db.delete(dt, {"plan": self.name})

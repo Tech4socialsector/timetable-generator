@@ -102,7 +102,7 @@ class TimetableIntegration(unittest.TestCase):
 	def test_plan_defaults(self):
 		p = frappe.get_doc("TT Plan", self.plan)
 		self.assertEqual([s.slot_index for s in p.slots], [0, 1, 2, 3, 4, 5])
-		self.assertEqual(p.w_meeting, 100)
+		self.assertEqual(p.w_meeting, 100000)
 
 	def test_preview_and_import(self):
 		from timetable_app.api import data_io
@@ -161,8 +161,7 @@ class TimetableIntegration(unittest.TestCase):
 		plan_head = [c.value for c in next(wb["Course_Plan"].iter_rows(max_row=1))]
 		cat_head = [c.value for c in next(wb["Categories"].iter_rows(max_row=1))]
 		wb.close()
-		self.assertEqual(plan_head[:4], ["Course_ID", "section_number", "Course_Title", "category"])
-		self.assertNotIn("SI no", plan_head)
+		self.assertEqual(plan_head[:5], ["SI no", "Course_ID", "section_number", "Course_Title", "category"])
 		self.assertIn("Scheduling_Type", cat_head)
 		self.assertIn("Scheduling_Count", cat_head)
 		self.assertEqual(sheets["Sections"][0]["course_code"], "DEV101")  # example row lines up with its column
@@ -219,13 +218,13 @@ class TimetableIntegration(unittest.TestCase):
 		p.preferences_off = "layout, Faculty_Rest"
 		p.save()
 		self.assertEqual(p.preferences_off, "faculty_rest,layout")  # known keys, in rule order
-		self.assertEqual(p.w_faculty_rest, 100)  # the weight is kept for when it is switched back on
+		self.assertEqual(p.w_faculty_rest, 100000)  # the weight is kept for when it is switched back on
 		p.preferences_off = "faculty_rest,nonsense"
 		self.assertRaises(frappe.ValidationError, p.save)
 		frappe.db.set_value("TT Plan", self.plan, "preferences_off", "faculty_rest,meeting")
 		v = frappe.get_doc("TT Version", self._generate())
 		cfg = json.loads(v.weights)
-		self.assertEqual((cfg["faculty_rest"], cfg["meeting"], cfg["balance"]), (0, 0, 100))
+		self.assertEqual((cfg["faculty_rest"], cfg["meeting"], cfg["balance"]), (0, 0, 100000))
 		self.assertEqual(cfg["preferences_off"], ["faculty_rest", "meeting"])
 		rules = {x["rule"] for x in json.loads(v.violations or "[]")}
 		self.assertFalse(rules & {"faculty_rest", "meeting"})
@@ -351,7 +350,51 @@ class TimetableIntegration(unittest.TestCase):
 		opt = next(o for o in review.move_options(a["name"])["options"] if not o["issues"] and o["free_rooms"] and not o["current"])
 		r = review.move_entry(a["name"], opt["day_index"], opt["slot_index"], opt["free_rooms"][0])
 		self.assertTrue(r["saved"])
-		self.assertEqual(frappe.db.get_value("TT Entry", a["name"], "is_manual"), 1)
+		# the generated version is kept as it was; the move went into a new "Manual edit of ..." version
+		self.assertTrue(r["new_version"])
+		self.assertEqual(frappe.db.get_value("TT Entry", a["name"], "is_manual"), 0)
+		manual = frappe.db.get_value("TT Version", r["version"], ["source", "version_label", "approval_status"], as_dict=True)
+		self.assertEqual((manual.source, manual.approval_status), ("Manual edit", "Draft"))
+		self.assertTrue(manual.version_label.startswith("Manual edit of"))
+		moved = frappe.db.get_value("TT Entry", {"version": r["version"], "session_key": a["session_key"]}, ["name", "is_manual", "day_index", "slot_index"], as_dict=True)
+		self.assertEqual((moved.is_manual, moved.day_index, moved.slot_index), (1, opt["day_index"], opt["slot_index"]))
+		self.assertEqual(frappe.db.count("TT Entry", {"version": r["version"]}), frappe.db.count("TT Entry", {"version": v}))
+		# further moves on the manual version stay in it
+		again = next(o for o in review.move_options(moved.name)["options"] if not o["issues"] and o["free_rooms"] and not o["current"])
+		r2 = review.move_entry(moved.name, again["day_index"], again["slot_index"], again["free_rooms"][0])
+		self.assertEqual((r2["saved"], r2["new_version"], r2["version"]), (True, False, r["version"]))
+
+	def test_school_editors_move_their_own_school_only(self):
+		from timetable_app.api import review, roles
+
+		v = self._generate()
+		entries = review.get_entries(v)["entries"]
+		mine, other = entries[0], next(e for e in entries if e["section_key"] != entries[0]["section_key"])
+		school = frappe.get_doc({"doctype": "TT School", "campus": "Test", "school_code": "ZS", "school_name": "ZS"}).insert().name
+		frappe.db.set_value("TT Section", {"plan": self.plan, "section_key": mine["section_key"]}, "school", "ZS")
+		frappe.db.set_value("TT Section", {"plan": self.plan, "section_key": other["section_key"]}, "school", "ZO")
+
+		def person(key, access):
+			user = frappe.get_doc({"doctype": "User", "email": f"{key}-{frappe.generate_hash(length=5)}@example.com", "first_name": key, "send_welcome_email": 0}).insert().name
+			roles.save_person_access(user, roles=access)
+			return user
+
+		pc = person("pc", [{"role": "PC_RW", "schools": [school]}])
+		viewer = person("viewer", [{"role": "Timetable Viewer"}])
+		try:
+			frappe.set_user(pc)
+			self.assertTrue(review.get_version(v)["editable"])
+			opt = next(o for o in review.move_options(mine["name"])["options"] if not o["issues"] and o["free_rooms"] and not o["current"])
+			r = review.move_entry(mine["name"], opt["day_index"], opt["slot_index"], opt["free_rooms"][0])
+			self.assertTrue(r["saved"] and r["new_version"])
+			with self.assertRaises(frappe.PermissionError):
+				review.move_entry(other["name"], opt["day_index"], opt["slot_index"])
+			frappe.set_user(viewer)
+			self.assertFalse(review.get_version(v)["editable"])
+			with self.assertRaises(frappe.PermissionError):
+				review.move_entry(mine["name"], opt["day_index"], opt["slot_index"])
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_reports_build(self):
 		from timetable_app.api import reports
@@ -390,14 +433,14 @@ class TimetableIntegration(unittest.TestCase):
 		self._import()
 		rows = plan_rows(self.plan)
 		self.assertTrue(ScenarioBuilder(rows).build().ok)
-		# the downloaded file uses the new names, drops SI no, and reads back to the same data
+		# the downloaded file uses the new names, keeps SI no, and reads back to the same data
 		from timetable_app.api import data_io
 
 		data_io.export_inputs(self.plan)
 		back = read_workbook(frappe.local.response.filecontent)
 		self.assertTrue(ScenarioBuilder(back).build().ok)
 		self.assertEqual(sorted(r["course_code"] for r in back["Sections"]), sorted(r["course_code"] for r in rows["Sections"]))
-		self.assertNotIn("SI no", back["Sections"][0])
+		self.assertIn("SI no", back["Sections"][0])
 
 	def test_session_and_overview(self):
 		from timetable_app.api import session

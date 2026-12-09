@@ -26,7 +26,7 @@ export function useVersionActions(onChange) {
     approve(v) {
       dialog.prompt({
         title: `Approve ${v.version_label}`,
-        message: v.hard_issues ? `This version has ${v.hard_issues} hard issues. Explain why it is approved anyway.` : 'Approving finalises the term and replaces any previously approved version.',
+        message: v.hard_issues ? `This version has ${v.hard_issues} hard issues. Explain why it is approved anyway.` : 'Approving finalises the semester plan and replaces any previously approved version.',
         fields: [{ name: 'comment', label: 'Comment', type: 'textarea', required: !!v.hard_issues }],
         confirmLabel: 'Approve',
         onConfirm: async ({ values }) => {
@@ -82,12 +82,12 @@ export function useVersionActions(onChange) {
     },
     reopen() {
       dialog.confirm({
-        title: 'Reopen the term?',
+        title: 'Reopen the semester plan?',
         message: 'The approved version stays approved, but data can be edited and new versions generated again.',
         confirmLabel: 'Reopen',
         onConfirm: async () => {
           await api('timetable_app.api.review.reopen_plan', { plan: plan.name }, { silent: true })
-          done('Term reopened')
+          done('Semester plan reopened')
         },
       })
     },

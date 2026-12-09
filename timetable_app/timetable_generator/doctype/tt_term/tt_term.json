@@ -50,7 +50,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-30 20:00:00.000000",
+ "modified": "2026-12-09 00:30:00.000000",
  "modified_by": "Administrator",
  "module": "Timetable Generator",
  "name": "TT Term",
@@ -100,5 +100,6 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "title_field": "term_id"
+ "title_field": "term_id",
+ "track_changes": 1
 }

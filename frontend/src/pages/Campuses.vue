@@ -4,7 +4,7 @@
     <div class="tt-ph">
       <div>
         <h1>Campuses</h1>
-        <p>Choose a campus to see its terms and Master Data. Each campus has its own schools, programmes, rooms, faculty and slots, and a term for every timetable cycle.</p>
+        <p>Choose a campus to see its semester plans and Master Data. Each campus has its own schools, programmes, rooms, faculty and slots, and a semester plan for every timetable cycle.</p>
       </div>
       <div class="tt-actions items-center">
         <TextInput v-if="campuses.length > 6" v-model="q" type="search" placeholder="Search campuses" class="w-56" aria-label="Search campuses" />
@@ -20,7 +20,7 @@
     </div>
     <section v-else-if="!campuses.length" class="tt-card">
       <EmptyState icon="lucide-map-pin" title="Start with a campus"
-        description="Create the campus first, fill its Master Data (schools, programmes, rooms, faculty, slots), then create a term for the cycle.">
+        description="Create the campus first, fill its Master Data (schools, programmes, rooms, faculty, slots), then create a semester plan for the cycle.">
         <button v-if="masters.data.can_add_campus" type="button" class="tt-btn primary" @click="newCampus"><span class="lucide-map-pin-plus size-[18px]" aria-hidden="true" /> New campus</button>
       </EmptyState>
     </section>
@@ -38,17 +38,17 @@
             <span class="lucide-arrow-right size-[18px] text-[var(--tt-accent)]" aria-hidden="true" />
           </div>
           <div v-if="c.latest" class="mt-auto rounded-[8px] border border-[var(--tt-line-soft)] bg-[var(--tt-surface-2)] px-3 py-2">
-            <div class="text-[12px] text-[var(--tt-muted)]">Latest term</div>
+            <div class="text-[12px] text-[var(--tt-muted)]">Latest semester plan</div>
             <div class="flex items-center gap-2"><b class="min-w-0 flex-1 truncate text-[14px]">{{ c.latest.plan_name }}</b><span class="tt-pill" :class="STATUS_PILL[c.latest.status]">{{ c.latest.status }}</span></div>
           </div>
-          <p v-else class="mt-auto text-[13px] text-[var(--tt-muted)]">No terms yet. Open the campus to set up its Master Data and create the first term.</p>
+          <p v-else class="mt-auto text-[13px] text-[var(--tt-muted)]">No semester plans yet. Open the campus to set up its Master Data and create the first semester plan.</p>
         </router-link>
       </div>
 
       <section v-if="orphans.length" class="flex flex-col gap-3">
         <div class="flex items-center gap-2 border-b border-[var(--tt-line)] pb-2">
-          <h2 class="tt-heading text-[17px] font-semibold">Terms without a campus</h2>
-          <span class="text-[13px] text-[var(--tt-muted)]">Set the campus in each term's Term setup.</span>
+          <h2 class="tt-heading text-[17px] font-semibold">Semester plans without a campus</h2>
+          <span class="text-[13px] text-[var(--tt-muted)]">Set the campus in each semester plan's Semester plan setup.</span>
         </div>
         <div class="tt-card-grid"><TermCard v-for="t in orphans" :key="t.name" :term="t" /></div>
       </section>
@@ -83,7 +83,7 @@ const orphans = computed(() => (plans.data || []).filter((p) => !p.campus))
 function newCampus() {
   dialog.prompt({
     title: 'New campus',
-    message: 'A campus has its own Master Data (schools, programmes, cohorts, rooms, faculty, slots) and its own terms.',
+    message: 'A campus has its own Master Data (schools, programmes, cohorts, rooms, faculty, slots) and its own semester plans.',
     fields: [{ name: 'name', label: 'Campus name', placeholder: 'e.g. Bhopal', required: true }],
     confirmLabel: 'Create campus',
     onConfirm: async ({ values }) => {

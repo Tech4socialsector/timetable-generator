@@ -102,12 +102,18 @@ def copy_from_plan(plan: str, campus: str) -> dict:
 		add("cohorts", "cohort_id", {"cohort_id": c})
 	for r in get("TT Room", ["room_id", "room_name", "building", "room_type", "capacity", "lab_type", "layouts"]):
 		add("rooms", "room_id", {k: r[k] for k in ("room_id", "room_name", "building", "room_type", "capacity", "lab_type", "layouts")})
+	skipped = []
 	for f in get("TT Faculty", ["faculty_id", "faculty_name", "evening", "user"]):
-		add("faculty", "faculty_id", {"faculty_id": f.faculty_id.lower(), "faculty_name": f.faculty_name, "evening": f.evening, "user": f.user})
+		fid = (f.faculty_id or "").strip().lower()
+		# Faculty Master holds real email addresses: placeholders such as "new hire (media)@..." are left out and listed
+		if not frappe.utils.validate_email_address(fid):
+			skipped.append(fid)
+			continue
+		add("faculty", "faculty_id", {"faculty_id": fid, "faculty_name": f.faculty_name, "evening": f.evening, "user": f.user})
 	for s in frappe.get_doc("TT Plan", plan).slots:
 		add("slots", "slot_index", {"slot_index": s.slot_index, "label": s.label, "regular": s.regular,
 									"start_time": _hhmm(s.start_time) or None, "end_time": _hhmm(s.end_time) or None})  # fmt: skip
-	return {"created": created, "existing": existing}
+	return {"created": created, "existing": existing, "skipped_faculty": sorted(set(skipped))}
 
 
 # children before the records they link to (cohort -> programme -> school, faculty -> school)
@@ -123,7 +129,7 @@ def delete_campus(campus: str) -> dict:
 	terms = frappe.db.count("TT Plan", {"campus": campus})
 	if terms:
 		frappe.throw(
-			_("{0} has {1} term(s). Delete or move its terms first, then delete the campus.").format(campus, terms),
+			_("{0} has {1} semester plan(s). Delete or move them first, then delete the campus.").format(campus, terms),
 			frappe.LinkExistsError,
 		)
 	people = frappe.db.count("User Permission", {"allow": "TT Campus", "for_value": campus})

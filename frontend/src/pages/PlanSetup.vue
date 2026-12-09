@@ -1,19 +1,23 @@
 <template>
-  <PageHead title="Term setup">
+  <PageHead title="Semester plan setup">
     <Button v-if="canEdit" variant="solid" label="Save" :loading="saving" :disabled="!doc" @click="save" />
   </PageHead>
   <div v-if="!doc" class="flex justify-center py-20"><Spinner class="size-6" /></div>
   <div v-else class="tt-page tt-narrow space-y-8">
-    <PageIntro title="Term setup" icon="lucide-calendar-cog" description="Term dates, the weekly slot structure, sub-terms and programmes." />
+    <PageIntro title="Semester plan setup" icon="lucide-calendar-cog" description="Semester dates, the weekly slot structure, terms and programmes." />
     <section class="space-y-4">
-      <h2 class="font-medium text-ink-gray-8">Term</h2>
+      <h2 class="font-medium text-ink-gray-8">Semester plan</h2>
       <div class="grid gap-4 sm:grid-cols-3">
-        <TextInput :model-value="doc.plan_name" label="Term name" disabled />
+        <TextInput :model-value="doc.plan_name" label="Semester plan name" disabled />
         <Select v-model="doc.campus" class="w-full" label="Campus" :options="campusOptions" :disabled="!canEdit" placeholder="Choose a campus"
           description="People limited to a campus see only its plans." />
-        <TextInput v-model="doc.academic_year" label="Academic year" :disabled="!canEdit" />
-        <TextInput v-model="doc.start_date" type="date" label="Term starts" :disabled="!canEdit" />
-        <TextInput v-model="doc.end_date" type="date" label="Term ends" :disabled="!canEdit" />
+        <div class="grid grid-cols-3 gap-2">
+          <Select v-model="doc.plan_year" label="Year" :options="YEARS" :disabled="!canEdit" />
+          <Select v-model="doc.plan_month" label="Month" :options="MONTHS" :disabled="!canEdit" />
+          <Select v-model="doc.career" label="Career" :options="['ALL', 'UG', 'PG']" :disabled="!canEdit" />
+        </div>
+        <TextInput v-model="doc.start_date" type="date" label="Semester starts" :disabled="!canEdit" />
+        <TextInput v-model="doc.end_date" type="date" label="Semester ends" :disabled="!canEdit" />
         <TextInput v-model="doc.lunch_slots" label="Slots blocked every day" placeholder="e.g. 3" :description="`Consecutive slot numbers (0–${Math.max(0, (doc.slots?.length || 1) - 1)}) no class may use, e.g. a lunch slot.`" :disabled="!canEdit" />
       </div>
     </section>
@@ -46,7 +50,7 @@
       </div>
       <p v-if="campusSlots.data?.slots?.length && !campusSlots.data.same && !slotsFromMaster" class="tt-notice">
         <span class="ic lucide-database size-4 shrink-0" aria-hidden="true" />
-        <span class="flex-1">This term's time slots differ from the {{ campusSlots.data.campus }} Time Slots in Master Data ({{ campusSlots.data.slots.length }} slots).</span>
+        <span class="flex-1">This semester plan's time slots differ from the {{ campusSlots.data.campus }} Time Slots in Master Data ({{ campusSlots.data.slots.length }} slots).</span>
         <button v-if="canEdit" type="button" class="tt-btn sm" @click="useMasterSlots">Use Master Data slots</button>
       </p>
       <p v-else-if="campusSlots.data?.same" class="flex items-center gap-1.5 text-[13px] text-[var(--tt-muted)]">
@@ -83,14 +87,14 @@
         </div>
       </div>
       <Alert v-if="weekChanged" theme="amber" title="The week structure will change"
-        description="Saved slot choices (allowed slots, meeting slots, availability) follow their day and slot; values on removed days or slots are dropped. Terms that already have timetable versions cannot change their week; copy the term instead." />
+        description="Saved slot choices (allowed slots, meeting slots, availability) follow their day and slot; values on removed days or slots are dropped. Semester plans that already have timetable versions cannot change their week; copy the semester plan instead." />
     </section>
 
     <section class="space-y-3">
       <div class="flex items-center">
         <div>
-          <h2 class="font-medium text-ink-gray-8">Sub-terms</h2>
-          <p class="text-sm text-ink-gray-5">Parts of the term with their own dates (e.g. MA Development has two). Courses in sub-terms whose dates don’t overlap may share rooms, slots and faculty.</p>
+          <h2 class="font-medium text-ink-gray-8">Terms</h2>
+          <p class="text-sm text-ink-gray-5">Parts of the semester with their own dates (e.g. MA Development has two). Courses in terms whose dates don’t overlap may share rooms, slots and faculty.</p>
         </div>
         <Button v-if="canEdit" class="ml-auto" icon-left="lucide-plus" label="Add term" @click="openTerm(null)" />
       </div>
@@ -106,8 +110,8 @@
     </section>
   </div>
 
-  <RecordDialog v-model:open="termOpen" doctype="TT Term" label="sub-term" :plan="plan.name" :record="term" size="lg" :wide="false" :readonly="!canEdit"
-    :fields="[{ fieldname: 'term_id', label: 'Sub-term ID', reqd: true, setOnly: true }, { fieldname: 'start_date', label: 'Start date', type: 'date', reqd: true }, { fieldname: 'end_date', label: 'End date', type: 'date', reqd: true }]"
+  <RecordDialog v-model:open="termOpen" doctype="TT Term" label="term" :plan="plan.name" :record="term" size="lg" :wide="false" :readonly="!canEdit"
+    :fields="[{ fieldname: 'term_id', label: 'Term ID', reqd: true, setOnly: true }, { fieldname: 'start_date', label: 'Start date', type: 'date', reqd: true }, { fieldname: 'end_date', label: 'End date', type: 'date', reqd: true }]"
     @saved="reloadAll" @deleted="reloadAll" />
   <RecordDialog v-model:open="progOpen" doctype="TT Programme" label="programme" :plan="plan.name" :record="prog" size="lg" :wide="false" :readonly="!canEdit"
     :fields="[{ fieldname: 'program_id', label: 'Programme ID', reqd: true, setOnly: true }, { fieldname: 'program_name', label: 'Name' }, { fieldname: 'school', label: 'School' }]"
@@ -125,6 +129,9 @@ import { useEditing } from '@/composables/useEditing'
 import { usePlan } from '@/composables/usePlan'
 import { useRecords } from '@/composables/useRecords'
 import { api } from '@/utils/api'
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const YEARS = Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ label: String(y), value: y }))
 import { ALL_DAYS } from '@/utils/timetable'
 
 const plan = usePlan()
@@ -152,7 +159,7 @@ function useMasterSlots() {
 }
 const terms = useRecords('TT Term', ['term_id', 'start_date', 'end_date'], 'start_date asc')
 const progs = useRecords('TT Programme', ['program_id', 'program_name', 'school'], 'program_id asc')
-const termCols = [{ key: 'term_id', label: 'Sub-term ID' }, { key: 'start_date', label: 'Starts' }, { key: 'end_date', label: 'Ends' }]
+const termCols = [{ key: 'term_id', label: 'Term ID' }, { key: 'start_date', label: 'Start date' }, { key: 'end_date', label: 'End date' }]
 const progCols = [{ key: 'program_id', label: 'ID', width: '10rem' }, { key: 'program_name', label: 'Name' }, { key: 'school', label: 'School' }]
 
 const days = ref([])
@@ -203,7 +210,9 @@ async function save() {
       doctype: 'TT Plan',
       name: plan.name,
       fieldname: {
-        campus: d.campus, academic_year: d.academic_year, start_date: d.start_date || null, end_date: d.end_date || null, lunch_slots: d.lunch_slots || '',
+        campus: d.campus, plan_year: d.plan_year || null, plan_month: d.plan_month || '', career: d.career || 'ALL',
+        // the cycle shown on cards ("January 2027") follows month and year
+        academic_year: d.plan_month && d.plan_year ? `${d.plan_month} ${d.plan_year}` : d.academic_year, start_date: d.start_date || null, end_date: d.end_date || null, lunch_slots: d.lunch_slots || '',
         teaching_days: days.value.join(','), regular_days: regularDays.value.join(','),
         // existing rows keep their id so the server can follow moved / removed slots
         slots: d.slots.map((s, i) => ({ ...(s.name ? { name: s.name } : {}), idx: i + 1, slot_index: i, label: s.label, start_time: s.start_time || null, end_time: s.end_time || null, regular: s.regular ? 1 : 0 })),

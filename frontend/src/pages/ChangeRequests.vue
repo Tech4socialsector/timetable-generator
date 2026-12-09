@@ -52,7 +52,7 @@
           <Select v-model="form.slot" :options="(data.slots || []).map((s, i) => ({ label: s.label, value: i }))" label="Slot" />
           <Select v-model="form.room" :options="roomOptions" label="Room" />
         </div>
-        <Textarea v-model="form.reason" label="Why" :rows="3" placeholder="e.g. Faculty travels on Thursdays this term" />
+        <Textarea v-model="form.reason" label="Why" :rows="3" placeholder="e.g. Faculty travels on Thursdays this semester" />
         <ErrorMessage :message="formError" />
       </div>
       <div v-else class="h-40 animate-pulse rounded-[10px] bg-surface-gray-2" />

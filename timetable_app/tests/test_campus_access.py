@@ -54,7 +54,7 @@ class CampusAccess(unittest.TestCase):
 		from timetable_app.api.common import check_plan
 		from timetable_app.api.session import list_plans
 
-		self.assertEqual(roles.set_user_campuses(self.user.name, [self.a]), [self.a])
+		self.assertEqual(roles.set_user_campuses(self.user.name, [self.a])["campuses"], [self.a])
 		frappe.set_user(self.user.name)
 
 		self.assertEqual(self._mine("TT Plan"), {self.plans["a"]})  # strict: the plan without a campus is hidden too
@@ -92,8 +92,9 @@ class CampusAccess(unittest.TestCase):
 		from timetable_app.api import roles
 
 		email = f"new-{frappe.generate_hash(length=6)}@example.com"
-		roles.create_staff_user(email, "New", role="Timetable Viewer", send_welcome_email=0, campuses=[self.b])
-		self.assertEqual(frappe.get_all("User Permission", filters={"user": email, "allow": "TT Campus"}, pluck="for_value"), [self.b])
+		user = roles.create_staff_user(email, "New", role="Timetable Viewer", send_welcome_email=0, campuses=[self.b])
+		self.assertEqual(frappe.db.get_value("User", user, "email"), email)  # the ID may not be the email (newer Frappe)
+		self.assertEqual(frappe.get_all("User Permission", filters={"user": user, "allow": "TT Campus"}, pluck="for_value"), [self.b])
 
 
 if __name__ == "__main__":

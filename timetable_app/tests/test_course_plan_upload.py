@@ -62,6 +62,51 @@ class CoursePlanUpload(unittest.TestCase):
 
 		return course_plan.import_upload(self.plan, self._file(content))
 
+	def test_categories_populate_from_the_course_plan(self):
+		from timetable_app.api.common import plan_rows
+		from timetable_app.api.master_checks import generation_checks
+
+		res = self._upload(_book([_sec("C1", category="NEWCAT")]))
+		self.assertEqual(res["counts"].get("Categories added from courses"), 1)
+		cat = frappe.db.get_value("TT Category", {"plan": self.plan, "category_id": "NEWCAT"}, ["category_name", "choice_type"], as_dict=True)
+		self.assertEqual((cat.category_name, cat.choice_type or ""), ("NEWCAT", ""))
+		codes = {i["code"] for i in generation_checks(plan_rows(self.plan)) if i["ref"] == "NEWCAT"}
+		self.assertEqual(codes, {"scheduling_type_missing"})  # the PO must set it before generating
+		self.assertEqual(self._upload(_book([_sec("C2", category="NEWCAT")]))["counts"].get("Categories added from courses"), None)
+
+	def test_first_upload_rows_are_verified_by_the_pc(self):
+		from timetable_app.api import changes, roles
+
+		za = frappe.db.get_value("TT School", {"campus": self.campus, "school_code": "ZA"})
+		people = {}
+		for role in ("PO_RW", "PC_RW"):
+			email = f"{role.lower()}-{self.h.lower()}@example.com"
+			people[role] = frappe.get_doc({"doctype": "User", "email": email, "first_name": role, "send_welcome_email": 0}).insert().name
+			roles.save_person_access(people[role], roles=[{"role": role, "schools": [za]}])
+		self.assertFalse(frappe.db.get_value("TT Plan", self.plan, "require_verification"))  # verification not on yet
+		frappe.set_user(people["PO_RW"])
+		self._upload(_book([_sec("C1"), _sec("C2")]))
+		pending = frappe.get_all("TT Change", filters={"plan": self.plan, "status": "Pending"}, fields=["name", "action", "maker_group", "schools"])
+		self.assertEqual(sorted((c.action, c.maker_group, c.schools) for c in pending), [("Added", "PO", "ZA")] * 2)
+		self.assertFalse(any(c["can_check"] for c in changes.get_changes(self.plan)["changes"]))  # not their own rows
+		frappe.set_user(people["PC_RW"])
+		self.assertEqual(changes.verify([c.name for c in pending]), 2)  # the school's PC verifies them together
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.exists("TT Change", {"plan": self.plan, "status": "Pending"}))
+
+	def test_si_no_is_kept_and_never_changes(self):
+		def book(rows):
+			cols = INPUT_SHEETS["Sections"]
+			return write_workbook(to_file_sheets({"Sections": (cols, [[r.get(c) for c in cols] for r in rows])}))
+
+		def si(code):
+			return frappe.db.get_value("TT Section", {"plan": self.plan, "course_code": code}, "serial_no") or None
+
+		self._upload(book([{**_sec("C1"), "SI no": "7"}, _sec("C2")]))
+		self.assertEqual((si("C1"), si("C2")), ("7", None))  # stored on add
+		self._upload(book([{**_sec("C1"), "SI no": "99"}, {**_sec("C2"), "SI no": "8"}]))
+		self.assertEqual((si("C1"), si("C2")), ("7", "8"))  # set once: kept; missing: filled in
+
 	def test_first_upload_adds_and_fills_from_master(self):
 		from timetable_app.api import course_plan
 
@@ -83,15 +128,15 @@ class CoursePlanUpload(unittest.TestCase):
 	def test_second_upload_appends_and_updates_without_deleting(self):
 		self._upload(_book([_sec("C1", required_room_capacity=30), _sec("C2")], [{"Name": "Core", "ID": "CORE", "choice_type": "NONE"}]))
 		# another PO: changes C1's capacity, leaves its title empty, adds C3; C2 is not in the file
-		res = self._upload(_book([{**_sec("C1", required_room_capacity=45), "course_name": ""}, _sec("C3")]))
+		res = self._upload(_book([{**_sec("C1", required_room_capacity=35), "course_name": ""}, _sec("C3")]))
 		self.assertEqual(res["counts"]["Course_Plan updated"], 1)
 		self.assertEqual(res["counts"]["Course_Plan added"], 1)
 		secs = {s.course_code: s for s in frappe.get_all("TT Section", filters={"plan": self.plan}, fields=["course_code", "course_name", "required_room_capacity"])}
 		self.assertEqual(sorted(secs), ["C1", "C2", "C3"])  # C2 kept
-		self.assertEqual(secs["C1"].required_room_capacity, 45)
+		self.assertEqual(secs["C1"].required_room_capacity, 35)
 		self.assertEqual(secs["C1"].course_name, "C1 title")  # empty cell kept the stored value
 
-		res = self._upload(_book([_sec("C1", required_room_capacity=45)]))
+		res = self._upload(_book([_sec("C1", required_room_capacity=35)]))
 		self.assertEqual(res["counts"], {"Course_Plan unchanged": 1})
 		self.assertEqual(frappe.db.count("TT Room", {"plan": self.plan}), 1)  # master rooms not added twice
 
@@ -113,19 +158,20 @@ class CoursePlanUpload(unittest.TestCase):
 	def test_school_limited_uploader(self):
 		from timetable_app.api import course_plan
 
-		for role in ("ZA_PC_RW",):
-			if not frappe.db.exists("Role", role):
-				frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
 		user = frappe.get_doc({"doctype": "User", "email": f"po-{self.h.lower()}@example.com", "first_name": "PO", "send_welcome_email": 0}).insert()
-		user.add_roles("Timetable Viewer", "ZA_PC_RW")
+		user.add_roles("Timetable Viewer", "PC_RW")
+		za = frappe.get_all("TT School", filters={"school_code": "ZA"}, pluck="name")
+		self.assertTrue(za, "test setup should create school ZA")
+		for school in za:
+			frappe.get_doc({"doctype": "TT Role School", "user": user.name, "role": "PC_RW", "school": school}).insert()
 		from frappe.permissions import add_permission, update_permission_property
 
 		for ptype in ("read", "write", "create"):
-			add_permission("TT Section", "ZA_PC_RW")
-			update_permission_property("TT Section", "ZA_PC_RW", 0, ptype, 1)
-		add_permission("TT Plan", "ZA_PC_RW")
+			add_permission("TT Section", "PC_RW")
+			update_permission_property("TT Section", "PC_RW", 0, ptype, 1)
+		add_permission("TT Plan", "PC_RW")
 		frappe.set_user(user.name)
-		url = self._file(_book([_sec("C1", faculty_id="new.person@example.edu"), _sec("C2", school="ZB")]))
+		url = self._file(_book([_sec("C1", faculty_id="new.person@example.edu"), _sec("C2", school="ZB", category="CORE_ZB")]))
 		rows = {r["key"]: r for r in course_plan.preview(self.plan, url)["rows"]}
 		self.assertEqual(rows["C2 section 1"]["action"], "error")
 		res = course_plan.import_upload(self.plan, url)

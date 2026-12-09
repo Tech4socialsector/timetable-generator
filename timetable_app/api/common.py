@@ -23,9 +23,9 @@ from timetable_app.timetable_generator.utils import DAY_FIELDS, plan_week  # noq
 
 def check_plan(plan: str, ptype: str = "read"):
 	if not plan or not frappe.db.exists("TT Plan", plan):
-		frappe.throw(_("Term {0} not found.").format(plan), frappe.DoesNotExistError)
+		frappe.throw(_("Semester plan {0} not found.").format(plan), frappe.DoesNotExistError)
 	if not frappe.has_permission("TT Plan", ptype, plan):
-		frappe.throw(_("You do not have permission to {0} term {1}.").format(ptype, plan), frappe.PermissionError)
+		frappe.throw(_("You do not have permission to {0} semester plan {1}.").format(ptype, plan), frappe.PermissionError)
 
 
 def check_version(version: str, ptype: str = "read") -> dict:
@@ -84,8 +84,8 @@ def plan_rows(plan: str) -> dict[str, list[dict]]:
 	]
 	rows["Categories"] = [
 		{"Name": c.category_name, "ID": c.category_id, "choice_type": c.choice_type, "choice_count": c.choice_count,
-		 "allowed_slots": c.allowed_slots, "allowed_days": c.allowed_days, "preferred_slot": c.preferred_slots}
-		for c in _all("TT Category", plan, ["category_id", "category_name", "choice_type", "choice_count", "allowed_slots", "allowed_days", "preferred_slots"])
+		 "allowed_slots": c.allowed_slots, "allowed_days": c.allowed_days, "preferred_slot": c.preferred_slots, "cross_school": c.cross_school}
+		for c in _all("TT Category", plan, ["category_id", "category_name", "choice_type", "choice_count", "allowed_slots", "allowed_days", "preferred_slots", "cross_school"])
 	]  # fmt: skip
 	rows["Rooms"] = [
 		{"id": r.room_id, "name": r.room_name, "type": r.room_type, "classroom_capacity": r.capacity, "room_layout": r.layouts,
@@ -101,20 +101,25 @@ def plan_rows(plan: str) -> dict[str, list[dict]]:
 		{"program_id": m.program_id, "term_id": m.term_id, "meeting_slots": m.meeting_slots, "attendee_type": m.attendee_type}
 		for m in _all("TT Meeting", plan, ["program_id", "term_id", "meeting_slots", "attendee_type"])
 	]
-	sec_fields = [
-		"serial_no", "course_code", "section_number", "course_name", "category", "faculty_ids", "theory_durations", "lab_durations",
-		"required_room_capacity", "preferred_theory_layouts", "preferred_theory_buildings", "required_lab_type",
-		"required_cohorts", "optional_cohorts", "allowed_slots", "allowed_days", "preferred_slot", "program_ids", "term_id",
-		"start_date", "end_date", "preferred_lab_buildings", "preferred_lab_layouts", "school", "remarks", "credits", "group_name",
-	]  # fmt: skip
-	rows["Sections"] = [
-		{**{k: s[k] for k in sec_fields if k not in ("serial_no", "faculty_ids", "start_date", "end_date", "remarks", "credits", "group_name")},
-		 "SI no": s.serial_no, "faculty_id": s.faculty_ids, "Start date": s.start_date, "End date": s.end_date, "Remarks": s.remarks,
-		 "Credits": s.credits, "Group": s.group_name,
-		 "required_room_capacity": s.required_room_capacity or None}
-		for s in _all("TT Section", plan, sec_fields, order_by="course_code asc, section_number asc")
-	]  # fmt: skip
+	rows["Sections"] = [section_row(s) for s in _all("TT Section", plan, SECTION_FIELDS, order_by="course_code asc, section_number asc")]
 	return rows
+
+
+SECTION_FIELDS = [
+	"serial_no", "course_code", "section_number", "course_name", "category", "faculty_ids", "theory_durations", "lab_durations",
+	"required_room_capacity", "preferred_theory_layouts", "preferred_theory_buildings", "required_lab_type",
+	"required_cohorts", "optional_cohorts", "allowed_slots", "allowed_days", "preferred_slot", "program_ids", "term_id",
+	"start_date", "end_date", "preferred_lab_buildings", "preferred_lab_layouts", "school", "remarks", "credits", "group_name",
+]  # fmt: skip
+_RENAMED = {"serial_no": "SI no", "faculty_ids": "faculty_id", "start_date": "Start date", "end_date": "End date",
+			"remarks": "Remarks", "credits": "Credits", "group_name": "Group"}  # fmt: skip
+
+
+def section_row(s) -> dict:
+	"""A TT Section (record or dict) as a Course_Plan workbook row."""
+	row = {_RENAMED.get(k, k): s.get(k) for k in SECTION_FIELDS}
+	row["required_room_capacity"] = s.get("required_room_capacity") or None
+	return row
 
 
 def lunch_slots(plan: str) -> list[int]:

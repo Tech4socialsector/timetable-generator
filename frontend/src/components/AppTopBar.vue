@@ -20,7 +20,7 @@
       <span class="hidden text-white/50 sm:inline" aria-hidden="true">/</span>
       <Dropdown :options="planMenu">
         <template #trigger>
-          <button type="button" class="hidden min-w-0 items-center gap-1.5 rounded-[7px] px-2 py-1.5 text-[14px] text-white/90 hover:bg-nav-hover sm:flex" aria-label="Switch term">
+          <button type="button" class="hidden min-w-0 items-center gap-1.5 rounded-[7px] px-2 py-1.5 text-[14px] text-white/90 hover:bg-nav-hover sm:flex" aria-label="Switch semester plan">
             <span class="max-w-[260px] truncate">{{ planTitle }}</span>
             <span class="lucide-chevrons-up-down size-4 text-white/70" aria-hidden="true" />
           </button>
@@ -66,14 +66,14 @@ const planCampus = computed(() => plan?.overview.data?.plan?.campus || '')
 const plans = createResource({ url: 'timetable_app.api.session.list_plans', auto: true, onError: () => {} })
 const planMenu = computed(() => [
   {
-    group: 'Switch term',
+    group: 'Switch semester plan',
     options: [
       ...(plans.data || []).filter((p) => !planCampus.value || p.campus === planCampus.value).map((p) => ({
         label: p.plan_name,
         icon: p.name === plan?.name ? 'lucide-check' : 'lucide-calendar',
         onClick: () => router.push({ name: 'Overview', params: { plan: p.name } }),
       })),
-      ...(planCampus.value ? [{ label: `All ${planCampus.value} terms`, icon: 'lucide-layout-grid', onClick: () => router.push({ name: 'Campus', params: { campus: planCampus.value } }) }] : []),
+      ...(planCampus.value ? [{ label: `All ${planCampus.value} semester plans`, icon: 'lucide-layout-grid', onClick: () => router.push({ name: 'Campus', params: { campus: planCampus.value } }) }] : []),
       { label: 'All campuses', icon: 'lucide-map-pin', onClick: () => router.push({ name: 'Campuses' }) },
     ],
   },

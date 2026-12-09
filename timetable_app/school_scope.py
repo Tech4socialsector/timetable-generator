@@ -1,8 +1,10 @@
 """School-scoped editing: school-role holders view every school but change only their own school's records.
 
-Who is limited: a person holding a school role (<SCHOOL>_PO_RO / _PO_RW / _PC_RO / _PC_RW) and no programme-office
-role. They may create, change or delete a school-tagged record only when it belongs to a school for which they hold
-an _RW role. Programme-office users (Timetable Manager, System Manager) and people without school roles are not
+Who is limited: a person holding a school role (PO_RO / PO_RW / PC_RO / PC_RW) and no programme-office role. Each
+person is tagged, per school role, with the schools they work on (TT Role School, set in Settings > Roles &
+Permissions > Users). They may create, change or delete a school-tagged record only when it belongs to a school
+tagged to one of their _RW roles. A school-role holder with no school tagged can view but not change.
+Programme-office users (Timetable Manager, System Manager) and people without school roles are not
 limited; for them, and for shared records (rooms, terms, plan settings, versions, master rooms and slots) the role
 permission table alone decides.
 
@@ -26,35 +28,52 @@ from frappe import _
 from timetable_app.engine.scenario_builder import split_list
 
 # Hardcoded on purpose: the programme office edits every school; this boundary is what the permission table cannot express.
-UNSCOPED_ROLES = {"Timetable Manager", "System Manager"}
-GROUPS = ("PO", "PC")
+UNSCOPED_ROLES = {"Timetable Manager", "System Manager", "Timetable Super Admin", "Timetable Admin"}
+GROUPS = (("PO", "Programme Office"), ("PC", "Programme Coordinator"))
+ACCESS = (("RO", "Read-only"), ("RW", "Read-write"))
+# the four school roles: {role: (group, group label, access label)}; which schools comes from TT Role School
+SCHOOL_ROLES = {f"{g}_{a}": (g, gl, al) for g, gl in GROUPS for a, al in ACCESS}
 SCOPED_DOCTYPES = (
 	"TT Section", "TT Programme", "TT Category", "TT Meeting", "TT Faculty", "TT Programme Master", "TT Cohort", "TT Faculty Master",
 )  # fmt: skip
 
 
-def _school_codes() -> set[str]:
-	return {(c or "").strip().upper() for c in frappe.get_all("TT School", pluck="school_code")} - {""}
+def role_schools(user: str | None = None) -> dict[str, set[str]]:
+	"""{school role: school codes tagged to it} for the school roles this user holds (an empty set: none tagged)."""
+	user = user or frappe.session.user
+	held = set(frappe.get_roles(user)) & set(SCHOOL_ROLES)
+	out: dict[str, set[str]] = {r: set() for r in held}
+	if not held:
+		return out
+	# internal lookup for the permission rule itself, so no permission filter
+	tags = frappe.get_all(
+		"TT Role School", filters={"user": user, "role": ("in", list(held))}, fields=["role", "school"]
+	)
+	codes = dict(
+		frappe.get_all(
+			"TT School",
+			filters={"name": ("in", [t.school for t in tags] or [""])},
+			fields=["name", "school_code"],
+			as_list=True,
+		)
+	)
+	for t in tags:
+		code = (codes.get(t.school) or "").strip().upper()
+		if code:
+			out[t.role].add(code)
+	return out
 
 
 def school_access(user: str | None = None) -> dict | None:
-	"""None when the user is not school-limited, else {"view": [...], "edit": [...]} school codes from their roles."""
+	"""None when the user is not school-limited, else {"view": [...], "edit": [...]} school codes tagged to their roles."""
 	user = user or frappe.session.user
-	roles = set(frappe.get_roles(user))
-	if user == "Administrator" or roles & UNSCOPED_ROLES:
+	if user == "Administrator" or set(frappe.get_roles(user)) & UNSCOPED_ROLES:
 		return None
-	codes = _school_codes()
-	view, edit = set(), set()
-	for role in roles:
-		code, sep, rest = role.rpartition("_")  # <SCHOOL>_<PO|PC>_<RO|RW>
-		code, _sep, group = code.rpartition("_")
-		if not (sep and _sep) or group not in GROUPS or rest not in ("RO", "RW") or code.upper() not in codes:
-			continue
-		view.add(code.upper())
-		if rest == "RW":
-			edit.add(code.upper())
-	if not view:
+	tagged = role_schools(user)
+	if not tagged:
 		return None
+	view = set().union(*tagged.values())
+	edit = set().union(*(codes for role, codes in tagged.items() if role.endswith("_RW")))
 	return {"view": sorted(view), "edit": sorted(edit)}
 
 
